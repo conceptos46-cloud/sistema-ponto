@@ -1,1 +1,171 @@
-<!DOCTYPE html><html lang='pt-BR'><head><meta charset='UTF-8'><title>Sistema Ponto</title></head><body><h1>Bem-vindo ao Sistema de Ponto!</h1><p>O site esta no ar e funcionando!</p></body></html>
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistema de Ponto Digital - REP-P</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col justify-between p-4 md:p-8 font-sans">
+
+  <!-- Cabeçalho -->
+  <header class="max-w-2xl w-full mx-auto flex items-center justify-between pb-6 border-b border-slate-800">
+    <div>
+      <h1 class="text-2xl font-bold text-emerald-400">Ponto Digital</h1>
+      <p class="text-xs text-slate-400">REP-P — Portaria 671/2021 MTE</p>
+    </div>
+    <div class="text-right">
+      <div id="relogio" class="text-2xl font-mono font-bold text-slate-100">00:00:00</div>
+      <div id="data" class="text-xs text-slate-400">--/--/----</div>
+    </div>
+  </header>
+
+  <!-- Painel Principal -->
+  <main class="max-w-2xl w-full mx-auto bg-slate-800/80 backdrop-blur rounded-2xl p-6 shadow-xl border border-slate-700/50 my-6">
+    
+    <!-- Formulário de Identificação -->
+    <div class="mb-6">
+      <label for="cpf" class="block text-sm font-medium text-slate-300 mb-2">Informe seu CPF:</label>
+
+      <div class="flex gap-2">
+        <input type="text" id="cpf" placeholder="000.000.000-00" maxlength="14"
+          value="123.456.789-00"
+          class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-lg font-mono focus:outline-none focus:border-emerald-500 transition">
+        <button onclick="buscarHistorico()" class="bg-slate-700 hover:bg-slate-600 px-4 rounded-xl text-sm font-semibold transition">
+          Buscar
+        </button>
+      </div>
+      <p class="text-xs text-slate-400 mt-1">Dica: Use o CPF de teste preenchido para registrar.</p>
+    </div>
+
+    <!-- Botões de Ação -->
+    <div class="grid grid-cols-2 gap-3 mb-6">
+      <button onclick="registrarPonto('ENTRADA')" class="bg-emerald-600 hover:bg-emerald-500 py-3.5 px-4 rounded-xl font-bold transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-900/30">
+        🟢 ENTRADA
+      </button>
+      <button onclick="registrarPonto('SAIDA_ALMOCO')" class="bg-amber-600 hover:bg-amber-500 py-3.5 px-4 rounded-xl font-bold transition flex items-center justify-center gap-2 shadow-lg shadow-amber-900/30">
+        🟡 SAÍDA ALMOÇO
+      </button>
+      <button onclick="registrarPonto('RETORNO_ALMOCO')" class="bg-blue-600 hover:bg-blue-500 py-3.5 px-4 rounded-xl font-bold transition flex items-center justify-center gap-2 shadow-lg shadow-blue-900/30">
+        🔵 RETORNO ALMOÇO
+      </button>
+      <button onclick="registrarPonto('SAIDA')" class="bg-rose-600 hover:bg-rose-500 py-3.5 px-4 rounded-xl font-bold transition flex items-center justify-center gap-2 shadow-lg shadow-rose-900/30">
+        🔴 SAÍDA
+      </button>
+    </div>
+
+    <!-- Feedback / Comprovante -->
+    <div id="mensagem" class="hidden mb-6 p-4 rounded-xl border text-sm"></div>
+
+    <!-- Histórico de Registros de Hoje -->
+    <div>
+      <h2 class="text-sm font-semibold text-slate-400 mb-3 uppercase tracking-wider">Marcações de Hoje</h2>
+      <div id="lista-historico" class="space-y-2 text-sm">
+        <div class="text-slate-500 italic text-center py-4">Informe o CPF e clique em buscar ou registre um ponto.</div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Rodapé -->
+  <footer class="max-w-2xl w-full mx-auto text-center text-xs text-slate-500 pt-4">
+    Sistema de Registro Eletrônico de Ponto via Programa — Conectado ao Neon Postgres
+  </footer>
+
+  <script>
+    // Atualiza relógio digital
+    function atualizarRelogio() {
+      const agora = new Date();
+      document.getElementById('relogio').innerText = agora.toLocaleTimeString('pt-BR');
+      document.getElementById('data').innerText = agora.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+    }
+    setInterval(atualizarRelogio, 1000);
+    atualizarRelogio();
+
+    // Formata máscara de CPF
+    document.getElementById('cpf').addEventListener('input', function(e) {
+      let v = e.target.value.replace(/\D/g, '');
+      if (v.length > 11) v = v.slice(0, 11);
+      v = v.replace(/(\d{3})(\d)/, '$1.$2');
+      v = v.replace(/(\d{3})(\d)/, '$1.$2');
+      v = v.replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+      e.target.value = v;
+    });
+
+    // Registrar marcação
+    async function registrarPonto(tipo) {
+      const cpf = document.getElementById('cpf').value;
+      const msgDiv = document.getElementById('mensagem');
+      msgDiv.className = 'mb-6 p-4 rounded-xl border text-sm bg-slate-900 border-slate-700 text-slate-300';
+      msgDiv.innerHTML = 'Enviando marcação...';
+      msgDiv.classList.remove('hidden');
+
+      try {
+        const res = await fetch('/api/ponto', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ cpf, tipo })
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          msgDiv.className = 'mb-6 p-4 rounded-xl border text-sm bg-rose-950/80 border-rose-800 text-rose-200';
+          msgDiv.innerHTML = `⚠️ <b>Erro:</b> ${data.error}`;
+          return;
+        }
+
+        const dataHora = new Date(data.marcacao.data_hora).toLocaleString('pt-BR');
+        
+        msgDiv.className = 'mb-6 p-4 rounded-xl border text-sm bg-emerald-950/80 border-emerald-800 text-emerald-200';
+        msgDiv.innerHTML = `
+          <div class="font-bold text-base mb-1">✅ Compovante de Registro de Ponto</div>
+          <div><b>Colaborador:</b> ${data.colaborador.nome}</div>
+          <div><b>Empresa:</b> ${data.colaborador.razao_social} (${data.colaborador.cnpj})</div>
+          <div><b>Tipo:</b> ${data.marcacao.tipo}</div>
+          <div><b>Data e Hora:</b> ${dataHora}</div>
+          <div class="text-xs text-emerald-400/70 mt-1">NSR #${data.marcacao.id} | IP: ${data.marcacao.ip_origem}</div>
+        `;
+
+        buscarHistorico();
+      } catch (err) {
+        msgDiv.className = 'mb-6 p-4 rounded-xl border text-sm bg-rose-950/80 border-rose-800 text-rose-200';
+        msgDiv.innerHTML = '⚠️ Erro ao conectar com o servidor.';
+      }
+    }
+
+    // Buscar histórico do dia
+    async function buscarHistorico() {
+      const cpf = document.getElementById('cpf').value;
+      const lista = document.getElementById('lista-historico');
+
+      try {
+        const res = await fetch(`/api/ponto?cpf=${encodeURIComponent(cpf)}`);
+        const data = await res.json();
+
+        if (!res.ok) {
+          lista.innerHTML = `<div class="text-rose-400 text-center py-2">${data.error}</div>`;
+          return;
+        }
+
+        if (data.marcacoes.length === 0) {
+          lista.innerHTML = `<div class="text-slate-500 italic text-center py-2">Nenhuma marcação registrada hoje para ${data.colaborador.nome}.</div>`;
+          return;
+        }
+
+        lista.innerHTML = data.marcacoes.map(m => {
+          const hora = new Date(m.data_hora).toLocaleTimeString('pt-BR');
+          return `
+            <div class="flex items-center justify-between p-3 bg-slate-900/60 rounded-xl border border-slate-800">
+              <span class="font-bold text-slate-200">${m.tipo}</span>
+              <span class="font-mono text-emerald-400 font-semibold">${hora}</span>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        lista.innerHTML = `<div class="text-rose-400 text-center py-2">Erro ao buscar histórico.</div>`;
+      }
+    }
+  </script>
+</body>
+</html>

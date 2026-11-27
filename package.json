@@ -9,5 +9,9 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs"
+  "type": "commonjs",
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.1",
+    "pg": "^8.23.1"
+  }
 }
