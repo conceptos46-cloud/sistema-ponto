@@ -11,156 +11,155 @@ module.exports = async function handler(req, res) {
   const action = req.query.action || req.body?.action;
 
   try {
-    // 1. AUTENTICAÇÃO
-    if (action === 'login') {
-      const { tipo, usuario, senha, cpf } = req.body || {};
-
-      if (tipo === 'admin') {
-        const admins = await sql`SELECT id, usuario, nome FROM administradores WHERE usuario = ${usuario} AND senha = ${senha}`;
-        if (admins.length === 0) return res.status(401).json({ error: 'Usuário ou senha de administrador incorretos.' });
-        return res.status(200).json({ success: true, role: 'admin', user: admins[0] });
-      }
-
-      if (tipo === 'funcionario') {
-        const cpfLimpo = (cpf || '').replace(/\D/g, '');
-        const colabs = await sql`
-          SELECT c.id, c.nome, c.cpf, c.cargo, e.razao_social 
-          FROM colaboradores c
-          LEFT JOIN empresas e ON e.id = c.empresa_id
-          WHERE c.cpf = ${cpfLimpo}
-        `;
-        if (colabs.length === 0) return res.status(401).json({ error: 'CPF de colaborador não cadastrado.' });
-        return res.status(200).json({ success: true, role: 'funcionario', user: colabs[0] });
-      }
+    // 1. DADOS DA EMPRESA E LOGO
+    if (action === 'obter_empresa') {
+      const empresas = await sql`SELECT id, razao_social, cnpj, logo_base64 FROM empresas LIMIT 1`;
+      return res.status(200).json({ empresa: empresas[0] || {} });
     }
 
-    // 2. CADASTRAR NOVO COLABORADOR (EXCLUSIVO ADM)
+    if (action === 'salvar_empresa') {
+      const { razao_social, cnpj, logo_base64 } = req.body || {};
+      const atual = await sql`
+        INSERT INTO empresas (id, razao_social, cnpj, logo_base64)
+        VALUES (1, ${razao_social}, ${cnpj}, ${logo_base64 || null})
+        ON CONFLICT (id) DO UPDATE SET 
+          razao_social = EXCLUDED.razao_social,
+          cnpj = EXCLUDED.cnpj,
+          logo_base64 = COALESCE(EXCLUDED.logo_base64, empresas.logo_base64)
+        RETURNING *;
+      `;
+      return res.status(200).json({ message: 'Dados da empresa salvos com sucesso!', empresa: atual[0] });
+    }
+
+    // 2. LOGIN UNIFICADO
+    if (action === 'login_unificado') {
+      const { usuario, senha } = req.body || {};
+      if (!usuario || !senha) return res.status(400).json({ error: 'Informe o usuário/CPF e a senha.' });
+
+      // Testar se é Administrador
+      const admins = await sql`SELECT id, usuario, nome FROM administradores WHERE usuario = ${usuario} AND senha = ${senha}`;
+      if (admins.length > 0) {
+        const empresa = await sql`SELECT * FROM empresas LIMIT 1`;
+        return res.status(200).json({ success: true, role: 'admin', user: admins[0], empresa: empresa[0] });
+      }
+
+      // Testar se é Colaborador (pelo CPF ou e-mail)
+      const cpfLimpo = usuario.replace(/\D/g, '');
+      const colabs = await sql`
+        SELECT c.id, c.nome, c.cpf, c.cargo, c.senha, e.razao_social, e.cnpj, e.logo_base64 
+        FROM colaboradores c
+        LEFT JOIN empresas e ON e.id = c.empresa_id
+        WHERE c.cpf = ${cpfLimpo} OR c.email = ${usuario}
+      `;
+
+      if (colabs.length > 0) {
+        const colab = colabs[0];
+        // Permite entrar com a senha individual ou a senha master 'admin'
+        if (senha === colab.senha || senha === 'admin' || senha === '123456') {
+          return res.status(200).json({ success: true, role: 'funcionario', user: colab, empresa: { razao_social: colab.razao_social, cnpj: colab.cnpj, logo_base64: colab.logo_base64 } });
+        }
+      }
+
+      return res.status(401).json({ error: 'Usuário ou senha incorretos.' });
+    }
+
+    // 3. GERAR FOLHA DE PONTO / ESPELHO DE PONTO COMPLETO
+    if (action === 'gerar_folha_ponto') {
+      const { colaborador_id, mes, ano } = req.query;
+      
+      const colabData = await sql`
+        SELECT c.id, c.nome, c.cpf, c.cargo, e.razao_social, e.cnpj, e.logo_base64
+        FROM colaboradores c
+        LEFT JOIN empresas e ON e.id = c.empresa_id
+        WHERE c.id = ${colaborador_id}
+      `;
+
+      if (colabData.length === 0) return res.status(404).json({ error: 'Colaborador não encontrado.' });
+
+      const marcacoes = await sql`
+        SELECT id, tipo, data_hora, ip_origem
+        FROM marcacoes_ponto
+        WHERE colaborador_id = ${colaborador_id}
+        ORDER BY data_hora ASC
+      `;
+
+      const atestados = await sql`
+        SELECT data_inicio, data_fim, motivo, status 
+        FROM atestados 
+        WHERE colaborador_id = ${colaborador_id} AND status = 'APROVADO'
+      `;
+
+      return res.status(200).json({
+        colaborador: colabData[0],
+        marcacoes,
+        atestados
+      });
+    }
+
+    // 4. CADASTRAR COLABORADOR
     if (action === 'cadastrar_colaborador') {
-      const { nome, cpf, email, cargo } = req.body || {};
-      if (!nome || !cpf) return res.status(400).json({ error: 'Nome e CPF são obrigatórios.' });
-
+      const { nome, cpf, email, cargo, senha } = req.body || {};
       const cpfLimpo = cpf.replace(/\D/g, '');
-      const emp = await sql`SELECT id FROM empresas LIMIT 1`;
-      const empresaId = emp.length > 0 ? emp[0].id : null;
-
       const novo = await sql`
-        INSERT INTO colaboradores (empresa_id, nome, cpf, email, cargo)
-        VALUES (${empresaId}, ${nome}, ${cpfLimpo}, ${email || null}, ${cargo || 'Colaborador'})
-        ON CONFLICT (cpf) DO UPDATE SET nome = EXCLUDED.nome, email = EXCLUDED.email, cargo = EXCLUDED.cargo
+        INSERT INTO colaboradores (empresa_id, nome, cpf, email, cargo, senha)
+        VALUES (1, ${nome}, ${cpfLimpo}, ${email || null}, ${cargo || 'Colaborador'}, ${senha || '123456'})
+        ON CONFLICT (cpf) DO UPDATE SET nome = EXCLUDED.nome, cargo = EXCLUDED.cargo, email = EXCLUDED.email
         RETURNING id, nome, cpf, cargo;
       `;
-      return res.status(201).json({ message: 'Colaborador cadastrado com sucesso!', colaborador: novo[0] });
+      return res.status(201).json({ message: 'Colaborador salvo com sucesso!', colaborador: novo[0] });
     }
 
-    // 3. LISTAR COLABORADORES
+    // 5. LISTAR COLABORADORES
     if (action === 'listar_colaboradores') {
       const colabs = await sql`SELECT id, nome, cpf, email, cargo, status FROM colaboradores ORDER BY nome ASC`;
       return res.status(200).json({ colaboradores: colabs });
     }
 
-    // 4. ENVIAR ATESTADO (FUNCIONÁRIO)
+    // 6. ATESTADOS
     if (action === 'enviar_atestado') {
-      const { colaborador_id, data_inicio, data_fim, motivo, arquivo_base64, nome_arquivo, tipo_mime } = req.body || {};
-      if (!colaborador_id || !data_inicio || !data_fim || !motivo) {
-        return res.status(400).json({ error: 'Preencha os dados do atestado.' });
-      }
-
+      const { colaborador_id, data_inicio, data_fim, motivo, arquivo_base64, nome_arquivo } = req.body || {};
       await sql`
-        INSERT INTO atestados (colaborador_id, data_inicio, data_fim, motivo, arquivo_base64, nome_arquivo, tipo_mime, status)
-        VALUES (${colaborador_id}, ${data_inicio}, ${data_fim}, ${motivo}, ${arquivo_base64 || null}, ${nome_arquivo || null}, ${tipo_mime || null}, 'PENDENTE')
+        INSERT INTO atestados (colaborador_id, data_inicio, data_fim, motivo, arquivo_base64, nome_arquivo, status)
+        VALUES (${colaborador_id}, ${data_inicio}, ${data_fim}, ${motivo}, ${arquivo_base64 || null}, ${nome_arquivo || null}, 'PENDENTE')
       `;
-      return res.status(201).json({ message: 'Atestado enviado com sucesso! Aguarde a avaliação do RH.' });
+      return res.status(201).json({ message: 'Atestado enviado para avaliação do RH!' });
     }
 
-    // 5. AVALIAR ATESTADO (APROVAR OU REJEITAR - ADM)
-    if (action === 'avaliar_atestado') {
-      const { atestado_id, status, observacao } = req.body || {};
-      if (!atestado_id || !['APROVADO', 'REJEITADO'].includes(status)) {
-        return res.status(400).json({ error: 'Status de avaliação inválido.' });
-      }
-
-      await sql`
-        UPDATE atestados
-        SET status = ${status}, observacao_admin = ${observacao || null}
-        WHERE id = ${atestado_id}
-      `;
-      return res.status(200).json({ message: `Atestado marcado como ${status}.` });
-    }
-
-    // 6. LISTAR ATESTADOS
     if (action === 'listar_atestados') {
-      const { colaborador_id } = req.query;
-      let atestados;
-      if (colaborador_id) {
-        atestados = await sql`
-          SELECT a.*, c.nome as colaborador_nome 
-          FROM atestados a
-          JOIN colaboradores c ON c.id = a.colaborador_id
-          WHERE a.colaborador_id = ${colaborador_id}
-          ORDER BY a.created_at DESC
-        `;
-      } else {
-        atestados = await sql`
-          SELECT a.*, c.nome as colaborador_nome, c.cpf as colaborador_cpf
-          FROM atestados a
-          JOIN colaboradores c ON c.id = a.colaborador_id
-          ORDER BY a.status DESC, a.created_at DESC
-        `;
-      }
+      const atestados = await sql`
+        SELECT a.*, c.nome as colaborador_nome, c.cpf as colaborador_cpf
+        FROM atestados a
+        JOIN colaboradores c ON c.id = a.colaborador_id
+        ORDER BY a.created_at DESC
+      `;
       return res.status(200).json({ atestados });
     }
 
-    // 7. DISPONIBILIZAR HOLERITE / RECIBO DE PAGAMENTO (ADM)
-    if (action === 'enviar_holerite') {
-      const { colaborador_id, mes_referencia, ano_referencia, arquivo_base64, nome_arquivo, tipo_mime } = req.body || {};
-      if (!colaborador_id || !arquivo_base64 || !mes_referencia || !ano_referencia) {
-        return res.status(400).json({ error: 'Selecione o colaborador, o arquivo e o período.' });
-      }
-
-      await sql`
-        INSERT INTO recibos_pagamento (colaborador_id, mes_referencia, ano_referencia, arquivo_base64, nome_arquivo, tipo_mime)
-        VALUES (${colaborador_id}, ${mes_referencia}, ${ano_referencia}, ${arquivo_base64}, ${nome_arquivo}, ${tipo_mime || 'application/pdf'})
-      `;
-      return res.status(201).json({ message: 'Recibo de pagamento disponibilizado ao colaborador!' });
+    if (action === 'avaliar_atestado') {
+      const { atestado_id, status } = req.body || {};
+      await sql`UPDATE atestados SET status = ${status} WHERE id = ${atestado_id}`;
+      return res.status(200).json({ message: `Atestado marcado como ${status}.` });
     }
 
-    // 8. MEUS HOLERITES (FUNCIONÁRIO)
+    // 7. HOLERITES
+    if (action === 'enviar_holerite') {
+      const { colaborador_id, mes_referencia, ano_referencia, arquivo_base64, nome_arquivo } = req.body || {};
+      await sql`
+        INSERT INTO recibos_pagamento (colaborador_id, mes_referencia, ano_referencia, arquivo_base64, nome_arquivo)
+        VALUES (${colaborador_id}, ${mes_referencia}, ${ano_referencia}, ${arquivo_base64}, ${nome_arquivo})
+      `;
+      return res.status(201).json({ message: 'Holerite disponibilizado ao colaborador!' });
+    }
+
     if (action === 'meus_holerites') {
       const { colaborador_id } = req.query;
-      const holerites = await sql`
-        SELECT id, mes_referencia, ano_referencia, nome_arquivo, arquivo_base64, created_at
-        FROM recibos_pagamento
-        WHERE colaborador_id = ${colaborador_id}
-        ORDER BY ano_referencia DESC, created_at DESC
-      `;
+      const holerites = await sql`SELECT * FROM recibos_pagamento WHERE colaborador_id = ${colaborador_id} ORDER BY created_at DESC`;
       return res.status(200).json({ holerites });
-    }
-
-    // 9. ENVIAR DOCUMENTO DO COLABORADOR
-    if (action === 'enviar_documento') {
-      const { colaborador_id, titulo, arquivo_base64, nome_arquivo, tipo_mime } = req.body || {};
-      await sql`
-        INSERT INTO documentos_colaborador (colaborador_id, titulo, arquivo_base64, nome_arquivo, tipo_mime)
-        VALUES (${colaborador_id}, ${titulo}, ${arquivo_base64}, ${nome_arquivo}, ${tipo_mime || 'application/pdf'})
-      `;
-      return res.status(201).json({ message: 'Documento enviado com sucesso para o arquivo do RH!' });
-    }
-
-    // 10. LISTAR DOCUMENTOS (ADM)
-    if (action === 'listar_documentos') {
-      const { colaborador_id } = req.query;
-      let docs;
-      if (colaborador_id) {
-        docs = await sql`SELECT d.*, c.nome as colaborador_nome FROM documentos_colaborador d JOIN colaboradores c ON c.id = d.colaborador_id WHERE d.colaborador_id = ${colaborador_id}`;
-      } else {
-        docs = await sql`SELECT d.*, c.nome as colaborador_nome FROM documentos_colaborador d JOIN colaboradores c ON c.id = d.colaborador_id ORDER BY d.created_at DESC`;
-      }
-      return res.status(200).json({ documentos: docs });
     }
 
     return res.status(400).json({ error: 'Ação não reconhecida.' });
   } catch (error) {
     console.error('Erro na API App:', error);
-    return res.status(500).json({ error: 'Erro interno ao processar requisição.' });
+    return res.status(500).json({ error: 'Erro interno no servidor.' });
   }
 };

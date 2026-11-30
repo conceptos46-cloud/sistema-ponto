@@ -4,25 +4,34 @@ const sql = neon(process.env.DATABASE_URL);
 
 async function updateDatabase() {
   try {
-    console.log('🔄 Atualizando banco Neon para o Novo Sistema de RH...');
+    console.log('🔄 Atualizando banco de dados Neon...');
 
-    // 1. Tabela de Empresas
+    // 1. Tabela de Empresa (com Suporte a Logo em Base64)
     await sql`
       CREATE TABLE IF NOT EXISTS empresas (
         id SERIAL PRIMARY KEY,
         razao_social VARCHAR(255) NOT NULL,
         cnpj VARCHAR(18) UNIQUE NOT NULL,
+        logo_base64 TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `;
 
-    // 2. Tabela de Colaboradores (Com Cargo e Data Admissao)
+    // Empresa Padrão Inicial
+    await sql`
+      INSERT INTO empresas (id, razao_social, cnpj)
+      VALUES (1, 'Minha Empresa Ltda', '00.000.000/0001-00')
+      ON CONFLICT (cnpj) DO NOTHING;
+    `;
+
+    // 2. Tabela de Colaboradores (com senha de acesso individual)
     await sql`
       CREATE TABLE IF NOT EXISTS colaboradores (
         id SERIAL PRIMARY KEY,
-        empresa_id INT REFERENCES empresas(id),
+        empresa_id INT REFERENCES empresas(id) DEFAULT 1,
         nome VARCHAR(255) NOT NULL,
         cpf VARCHAR(14) UNIQUE NOT NULL,
+        senha VARCHAR(255) DEFAULT '123456',
         email VARCHAR(255),
         cargo VARCHAR(100) DEFAULT 'Colaborador',
         status VARCHAR(20) DEFAULT 'ATIVO',
@@ -47,7 +56,7 @@ async function updateDatabase() {
       ON CONFLICT (usuario) DO NOTHING;
     `;
 
-    // 4. Tabela de Marcações de Ponto
+    // 4. Marcações de Ponto
     await sql`
       CREATE TABLE IF NOT EXISTS marcacoes_ponto (
         id SERIAL PRIMARY KEY,
@@ -59,7 +68,7 @@ async function updateDatabase() {
       );
     `;
 
-    // 5. Tabela de Atestados Médicos (com Arquivo e Workflow de Aprovação)
+    // 5. Atestados
     await sql`
       CREATE TABLE IF NOT EXISTS atestados (
         id SERIAL PRIMARY KEY,
@@ -69,29 +78,12 @@ async function updateDatabase() {
         motivo TEXT NOT NULL,
         arquivo_base64 TEXT,
         nome_arquivo VARCHAR(255),
-        tipo_mime VARCHAR(100),
         status VARCHAR(20) DEFAULT 'PENDENTE',
-        observacao_admin TEXT,
-        drive_file_id VARCHAR(255),
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `;
 
-    // 6. Tabela de Documentos do Colaborador (RG, CPF, Contratos)
-    await sql`
-      CREATE TABLE IF NOT EXISTS documentos_colaborador (
-        id SERIAL PRIMARY KEY,
-        colaborador_id INT REFERENCES colaboradores(id) ON DELETE CASCADE,
-        titulo VARCHAR(255) NOT NULL,
-        arquivo_base64 TEXT NOT NULL,
-        nome_arquivo VARCHAR(255) NOT NULL,
-        tipo_mime VARCHAR(100),
-        drive_file_id VARCHAR(255),
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      );
-    `;
-
-    // 7. Tabela de Recibos de Pagamento / Holerites
+    // 6. Recibos de Pagamento
     await sql`
       CREATE TABLE IF NOT EXISTS recibos_pagamento (
         id SERIAL PRIMARY KEY,
@@ -100,25 +92,13 @@ async function updateDatabase() {
         ano_referencia INT NOT NULL,
         arquivo_base64 TEXT NOT NULL,
         nome_arquivo VARCHAR(255) NOT NULL,
-        tipo_mime VARCHAR(100),
-        drive_file_id VARCHAR(255),
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `;
 
-    // 8. Feriados
-    await sql`
-      CREATE TABLE IF NOT EXISTS feriados (
-        id SERIAL PRIMARY KEY,
-        data DATE UNIQUE NOT NULL,
-        descricao VARCHAR(255) NOT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      );
-    `;
-
-    console.log('✅ Estrutura de banco completa criada com sucesso!');
+    console.log('✅ Banco de dados atualizado com suporte a Logo da Empresa, Login Unificado e Folha de Ponto!');
   } catch (err) {
-    console.error('❌ Erro na atualização do banco:', err);
+    console.error('❌ Erro na atualização:', err);
   }
 }
 
