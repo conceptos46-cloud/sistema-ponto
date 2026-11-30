@@ -4,33 +4,23 @@ const sql = neon(process.env.DATABASE_URL);
 
 async function setupDatabase() {
   try {
-    console.log('🔄 Inicializando e estruturando o banco de dados Neon...');
+    console.log('🔄 Atualizando colunas e estrutura no banco Neon...');
 
-    // 1. Tabela de Empresas
+    // 1. Criar tabelas caso não existam
     await sql`
       CREATE TABLE IF NOT EXISTS empresas (
         id SERIAL PRIMARY KEY,
-        razao_social VARCHAR(255) NOT NULL,
-        cnpj VARCHAR(18) UNIQUE NOT NULL,
+        razao_social VARCHAR(255) NOT NULL DEFAULT 'Minha Empresa Ltda',
+        cnpj VARCHAR(18) UNIQUE NOT NULL DEFAULT '00.000.000/0001-00',
         logo_base64 TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `;
 
-    // Garantir Empresa Padrão Inicial
-    const empCount = await sql`SELECT id FROM empresas LIMIT 1;`;
-    if (empCount.length === 0) {
-      await sql`
-        INSERT INTO empresas (razao_social, cnpj)
-        VALUES ('Minha Empresa Ltda', '00.000.000/0001-00');
-      `;
-    }
-
-    // 2. Tabela de Colaboradores
     await sql`
       CREATE TABLE IF NOT EXISTS colaboradores (
         id SERIAL PRIMARY KEY,
-        empresa_id INT REFERENCES empresas(id) ON DELETE SET NULL,
+        empresa_id INT DEFAULT 1,
         nome VARCHAR(255) NOT NULL,
         cpf VARCHAR(14) UNIQUE NOT NULL,
         senha VARCHAR(255) DEFAULT '123456',
@@ -41,7 +31,22 @@ async function setupDatabase() {
       );
     `;
 
-    // 3. Tabela de Administradores
+    // 2. MIGRAÇÃO: Adicionar colunas faltantes em tabelas pré-existentes
+    await sql`ALTER TABLE empresas ADD COLUMN IF NOT EXISTS logo_base64 TEXT;`;
+    await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS empresa_id INT DEFAULT 1;`;
+    await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS cargo VARCHAR(100) DEFAULT 'Colaborador';`;
+    await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS senha VARCHAR(255) DEFAULT '123456';`;
+    await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS email VARCHAR(255);`;
+    await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'ATIVO';`;
+
+    // Garante empresa padrão
+    await sql`
+      INSERT INTO empresas (id, razao_social, cnpj)
+      VALUES (1, 'Minha Empresa Ltda', '00.000.000/0001-00')
+      ON CONFLICT (id) DO NOTHING;
+    `;
+
+    // Administradores
     await sql`
       CREATE TABLE IF NOT EXISTS administradores (
         id SERIAL PRIMARY KEY,
@@ -51,14 +56,13 @@ async function setupDatabase() {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `;
-
     await sql`
       INSERT INTO administradores (usuario, senha, nome)
       VALUES ('admin', 'admin', 'Administrador do Sistema')
       ON CONFLICT (usuario) DO NOTHING;
     `;
 
-    // 4. Marcações de Ponto
+    // Marcacoes
     await sql`
       CREATE TABLE IF NOT EXISTS marcacoes_ponto (
         id SERIAL PRIMARY KEY,
@@ -70,7 +74,7 @@ async function setupDatabase() {
       );
     `;
 
-    // 5. Atestados
+    // Atestados
     await sql`
       CREATE TABLE IF NOT EXISTS atestados (
         id SERIAL PRIMARY KEY,
@@ -85,7 +89,7 @@ async function setupDatabase() {
       );
     `;
 
-    // 6. Recibos de Pagamento
+    // Recibos
     await sql`
       CREATE TABLE IF NOT EXISTS recibos_pagamento (
         id SERIAL PRIMARY KEY,
@@ -98,9 +102,9 @@ async function setupDatabase() {
       );
     `;
 
-    console.log('✅ Banco de dados 100% estruturado, tabelas corrigidas e conta Admin pronta!');
+    console.log('✅ Migração concluída com sucesso! A coluna "cargo" e todas as outras foram criadas no Neon.');
   } catch (err) {
-    console.error('❌ Erro no setup do banco:', err);
+    console.error('❌ Erro no setup:', err);
   }
 }
 

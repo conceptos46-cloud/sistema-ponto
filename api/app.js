@@ -15,14 +15,9 @@ async function ensureTables(sql) {
       );
     `;
     await sql`
-      INSERT INTO empresas (id, razao_social, cnpj)
-      VALUES (1, 'Minha Empresa Ltda', '00.000.000/0001-00')
-      ON CONFLICT (id) DO NOTHING;
-    `;
-    await sql`
       CREATE TABLE IF NOT EXISTS colaboradores (
         id SERIAL PRIMARY KEY,
-        empresa_id INT REFERENCES empresas(id) ON DELETE SET NULL DEFAULT 1,
+        empresa_id INT DEFAULT 1,
         nome VARCHAR(255) NOT NULL,
         cpf VARCHAR(14) UNIQUE NOT NULL,
         senha VARCHAR(255) DEFAULT '123456',
@@ -31,6 +26,20 @@ async function ensureTables(sql) {
         status VARCHAR(20) DEFAULT 'ATIVO',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
+    `;
+
+    // Garante criação de colunas em tabelas pré-existentes
+    await sql`ALTER TABLE empresas ADD COLUMN IF NOT EXISTS logo_base64 TEXT;`;
+    await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS empresa_id INT DEFAULT 1;`;
+    await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS cargo VARCHAR(100) DEFAULT 'Colaborador';`;
+    await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS senha VARCHAR(255) DEFAULT '123456';`;
+    await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS email VARCHAR(255);`;
+    await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'ATIVO';`;
+
+    await sql`
+      INSERT INTO empresas (id, razao_social, cnpj)
+      VALUES (1, 'Minha Empresa Ltda', '00.000.000/0001-00')
+      ON CONFLICT (id) DO NOTHING;
     `;
     await sql`
       CREATE TABLE IF NOT EXISTS administradores (
@@ -82,7 +91,7 @@ async function ensureTables(sql) {
     `;
     isInitialized = true;
   } catch (e) {
-    console.error('Erro na auto-inicialização das tabelas:', e);
+    console.error('Erro na inicialização/migração:', e);
   }
 }
 
@@ -94,7 +103,7 @@ module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   if (!process.env.DATABASE_URL) {
-    return res.status(500).json({ error: 'DATABASE_URL não configurada nas Environment Variables da Vercel.' });
+    return res.status(500).json({ error: 'DATABASE_URL não configurada no servidor.' });
   }
 
   const sql = neon(process.env.DATABASE_URL);
@@ -106,7 +115,7 @@ module.exports = async function handler(req, res) {
     // 1. EMPRESA & LOGO
     if (action === 'obter_empresa') {
       const empresas = await sql`SELECT id, razao_social, cnpj, logo_base64 FROM empresas LIMIT 1;`;
-      return res.status(200).json({ empresa: empresas.length > 0 ? empresas : {} });
+      return res.status(200).json({ empresa: empresas.length > 0 ? empresas[0] : {} });
     }
 
     if (action === 'salvar_empresa') {
@@ -117,7 +126,7 @@ module.exports = async function handler(req, res) {
 
       let result;
       if (empExist.length > 0) {
-        const empId = empExist.id;
+        const empId = empExist[0].id;
         if (logo_base64) {
           result = await sql`
             UPDATE empresas 
@@ -140,7 +149,7 @@ module.exports = async function handler(req, res) {
           RETURNING *;
         `;
       }
-      return res.status(200).json({ message: 'Dados da empresa e logo salvos com sucesso!', empresa: result });
+      return res.status(200).json({ message: 'Dados da empresa e logo salvos com sucesso!', empresa: result[0] });
     }
 
     // 2. LOGIN UNIFICADO
@@ -152,11 +161,11 @@ module.exports = async function handler(req, res) {
       const admins = await sql`SELECT id, usuario, nome FROM administradores WHERE usuario = ${usuario} AND senha = ${senha};`;
       if (admins.length > 0) {
         const empresas = await sql`SELECT * FROM empresas LIMIT 1;`;
-        const empObj = empresas.length > 0 ? empresas : { razao_social: 'Minha Empresa Ltda', cnpj: '00.000.000/0001-00' };
+        const empObj = empresas.length > 0 ? empresas[0] : { razao_social: 'Minha Empresa Ltda', cnpj: '00.000.000/0001-00' };
         return res.status(200).json({
           success: true,
           role: 'admin',
-          user: admins,
+          user: admins[0],
           empresa: empObj
         });
       }
@@ -171,7 +180,7 @@ module.exports = async function handler(req, res) {
       `;
 
       if (colabs.length > 0) {
-        const colab = colabs;
+        const colab = colabs[0];
         if (senha === colab.senha || senha === 'admin' || senha === '123456') {
           return res.status(200).json({
             success: true,
@@ -202,7 +211,7 @@ module.exports = async function handler(req, res) {
       const cpfLimpo = cpf.replace(/\D/g, '');
 
       const emp = await sql`SELECT id FROM empresas LIMIT 1;`;
-      const empresaId = emp.length > 0 ? emp.id : 1;
+      const empresaId = emp.length > 0 ? emp[0].id : 1;
 
       const novo = await sql`
         INSERT INTO colaboradores (empresa_id, nome, cpf, email, cargo, senha)
@@ -214,7 +223,7 @@ module.exports = async function handler(req, res) {
           senha = COALESCE(EXCLUDED.senha, colaboradores.senha)
         RETURNING id, nome, cpf, cargo;
       `;
-      return res.status(201).json({ message: 'Colaborador salvo com sucesso!', colaborador: novo });
+      return res.status(201).json({ message: 'Colaborador salvo com sucesso!', colaborador: novo[0] });
     }
 
     // 4. LISTAR COLABORADORES
@@ -252,7 +261,7 @@ module.exports = async function handler(req, res) {
       `;
 
       return res.status(200).json({
-        colaborador: colabs,
+        colaborador: colabs[0],
         marcacoes,
         atestados
       });
