@@ -14,6 +14,7 @@ async function ensureTables(sql) {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `;
+
     await sql`
       CREATE TABLE IF NOT EXISTS colaboradores (
         id SERIAL PRIMARY KEY,
@@ -28,19 +29,20 @@ async function ensureTables(sql) {
       );
     `;
 
-    // Garante criação de colunas em tabelas pré-existentes
-    await sql`ALTER TABLE empresas ADD COLUMN IF NOT EXISTS logo_base64 TEXT;`;
-    await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS empresa_id INT DEFAULT 1;`;
-    await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS cargo VARCHAR(100) DEFAULT 'Colaborador';`;
-    await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS senha VARCHAR(255) DEFAULT '123456';`;
-    await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS email VARCHAR(255);`;
-    await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'ATIVO';`;
+    // Tenta adicionar cada coluna individualmente
+    try { await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS cargo VARCHAR(100) DEFAULT 'Colaborador';`; } catch (e) {}
+    try { await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS senha VARCHAR(255) DEFAULT '123456';`; } catch (e) {}
+    try { await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS email VARCHAR(255);`; } catch (e) {}
+    try { await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS empresa_id INT DEFAULT 1;`; } catch (e) {}
+    try { await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'ATIVO';`; } catch (e) {}
+    try { await sql`ALTER TABLE empresas ADD COLUMN IF NOT EXISTS logo_base64 TEXT;`; } catch (e) {}
 
     await sql`
       INSERT INTO empresas (id, razao_social, cnpj)
       VALUES (1, 'Minha Empresa Ltda', '00.000.000/0001-00')
-      ON CONFLICT (id) DO NOTHING;
+      ON CONFLICT DO NOTHING;
     `;
+
     await sql`
       CREATE TABLE IF NOT EXISTS administradores (
         id SERIAL PRIMARY KEY,
@@ -50,48 +52,16 @@ async function ensureTables(sql) {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `;
+
     await sql`
       INSERT INTO administradores (usuario, senha, nome)
       VALUES ('admin', 'admin', 'Administrador do Sistema')
-      ON CONFLICT (usuario) DO NOTHING;
+      ON CONFLICT DO NOTHING;
     `;
-    await sql`
-      CREATE TABLE IF NOT EXISTS marcacoes_ponto (
-        id SERIAL PRIMARY KEY,
-        colaborador_id INT REFERENCES colaboradores(id) ON DELETE CASCADE,
-        data_hora TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-        tipo VARCHAR(20) NOT NULL,
-        ip_origem VARCHAR(45),
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      );
-    `;
-    await sql`
-      CREATE TABLE IF NOT EXISTS atestados (
-        id SERIAL PRIMARY KEY,
-        colaborador_id INT REFERENCES colaboradores(id) ON DELETE CASCADE,
-        data_inicio DATE NOT NULL,
-        data_fim DATE NOT NULL,
-        motivo TEXT NOT NULL,
-        arquivo_base64 TEXT,
-        nome_arquivo VARCHAR(255),
-        status VARCHAR(20) DEFAULT 'PENDENTE',
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      );
-    `;
-    await sql`
-      CREATE TABLE IF NOT EXISTS recibos_pagamento (
-        id SERIAL PRIMARY KEY,
-        colaborador_id INT REFERENCES colaboradores(id) ON DELETE CASCADE,
-        mes_referencia VARCHAR(20) NOT NULL,
-        ano_referencia INT NOT NULL,
-        arquivo_base64 TEXT NOT NULL,
-        nome_arquivo VARCHAR(255) NOT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      );
-    `;
+
     isInitialized = true;
   } catch (e) {
-    console.error('Erro na inicialização/migração:', e);
+    console.error('Erro na verificação do banco:', e);
   }
 }
 
@@ -157,7 +127,7 @@ module.exports = async function handler(req, res) {
       const { usuario, senha } = req.body || {};
       if (!usuario || !senha) return res.status(400).json({ error: 'Informe o Usuário/CPF e a senha.' });
 
-      // Verificar se é Admin
+      // Administrador
       const admins = await sql`SELECT id, usuario, nome FROM administradores WHERE usuario = ${usuario} AND senha = ${senha};`;
       if (admins.length > 0) {
         const empresas = await sql`SELECT * FROM empresas LIMIT 1;`;
@@ -170,7 +140,7 @@ module.exports = async function handler(req, res) {
         });
       }
 
-      // Verificar se é Colaborador
+      // Colaborador
       const cpfLimpo = usuario.replace(/\D/g, '');
       const colabs = await sql`
         SELECT c.id, c.nome, c.cpf, c.cargo, c.senha, c.empresa_id, e.razao_social, e.cnpj, e.logo_base64 
@@ -189,7 +159,7 @@ module.exports = async function handler(req, res) {
               id: colab.id,
               nome: colab.nome,
               cpf: colab.cpf,
-              cargo: colab.cargo
+              cargo: colab.cargo || 'Colaborador'
             },
             empresa: {
               razao_social: colab.razao_social || 'Minha Empresa Ltda',
@@ -209,7 +179,6 @@ module.exports = async function handler(req, res) {
       if (!nome || !cpf) return res.status(400).json({ error: 'Nome e CPF são obrigatórios.' });
 
       const cpfLimpo = cpf.replace(/\D/g, '');
-
       const emp = await sql`SELECT id FROM empresas LIMIT 1;`;
       const empresaId = emp.length > 0 ? emp[0].id : 1;
 
