@@ -2,11 +2,11 @@
 
 const sql = neon(process.env.DATABASE_URL);
 
-async function updateDatabase() {
+async function setupDatabase() {
   try {
-    console.log('🔄 Atualizando banco de dados Neon...');
+    console.log('🔄 Inicializando e estruturando o banco de dados Neon...');
 
-    // 1. Tabela de Empresa (com Suporte a Logo em Base64)
+    // 1. Tabela de Empresas
     await sql`
       CREATE TABLE IF NOT EXISTS empresas (
         id SERIAL PRIMARY KEY,
@@ -17,18 +17,20 @@ async function updateDatabase() {
       );
     `;
 
-    // Empresa Padrão Inicial
-    await sql`
-      INSERT INTO empresas (id, razao_social, cnpj)
-      VALUES (1, 'Minha Empresa Ltda', '00.000.000/0001-00')
-      ON CONFLICT (cnpj) DO NOTHING;
-    `;
+    // Garantir Empresa Padrão Inicial
+    const empCount = await sql`SELECT id FROM empresas LIMIT 1;`;
+    if (empCount.length === 0) {
+      await sql`
+        INSERT INTO empresas (razao_social, cnpj)
+        VALUES ('Minha Empresa Ltda', '00.000.000/0001-00');
+      `;
+    }
 
-    // 2. Tabela de Colaboradores (com senha de acesso individual)
+    // 2. Tabela de Colaboradores
     await sql`
       CREATE TABLE IF NOT EXISTS colaboradores (
         id SERIAL PRIMARY KEY,
-        empresa_id INT REFERENCES empresas(id) DEFAULT 1,
+        empresa_id INT REFERENCES empresas(id) ON DELETE SET NULL,
         nome VARCHAR(255) NOT NULL,
         cpf VARCHAR(14) UNIQUE NOT NULL,
         senha VARCHAR(255) DEFAULT '123456',
@@ -96,10 +98,10 @@ async function updateDatabase() {
       );
     `;
 
-    console.log('✅ Banco de dados atualizado com suporte a Logo da Empresa, Login Unificado e Folha de Ponto!');
+    console.log('✅ Banco de dados 100% estruturado, tabelas corrigidas e conta Admin pronta!');
   } catch (err) {
-    console.error('❌ Erro na atualização:', err);
+    console.error('❌ Erro no setup do banco:', err);
   }
 }
 
-updateDatabase();
+setupDatabase();
