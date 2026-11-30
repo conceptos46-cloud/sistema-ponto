@@ -39,6 +39,54 @@ async function ensureTables(sql) {
     try { await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS cep VARCHAR(10);`; } catch(e){}
     try { await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS salario NUMERIC(10,2) DEFAULT 0.00;`; } catch(e){}
     try { await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS data_admissao DATE DEFAULT CURRENT_DATE;`; } catch(e){}
+    try { await sql`ALTER TABLE empresas ADD COLUMN IF NOT EXISTS logo_base64 TEXT;`; } catch(e){}
+    try { await sql`ALTER TABLE empresas ADD COLUMN IF NOT EXISTS endereco TEXT;`; } catch(e){}
+
+    await sql`
+      INSERT INTO empresas (id, razao_social, cnpj)
+      VALUES (1, 'Minha Empresa Ltda', '00.000.000/0001-00')
+      ON CONFLICT (id) DO NOTHING;
+    `;
+
+    await sql`
+      CREATE TABLE IF NOT EXISTS administradores (
+        id SERIAL PRIMARY KEY,
+        usuario VARCHAR(50) UNIQUE NOT NULL,
+        senha VARCHAR(255) NOT NULL,
+        nome VARCHAR(100) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `;
+    await sql`
+      INSERT INTO administradores (usuario, senha, nome)
+      VALUES ('admin', 'admin', 'Administrador do Sistema')
+      ON CONFLICT (usuario) DO NOTHING;
+    `;
+
+    await sql`
+      CREATE TABLE IF NOT EXISTS marcacoes_ponto (
+        id SERIAL PRIMARY KEY,
+        colaborador_id INT REFERENCES colaboradores(id) ON DELETE CASCADE,
+        data_hora TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        tipo VARCHAR(20) NOT NULL,
+        ip_origem VARCHAR(45),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `;
+
+    await sql`
+      CREATE TABLE IF NOT EXISTS atestados (
+        id SERIAL PRIMARY KEY,
+        colaborador_id INT REFERENCES colaboradores(id) ON DELETE CASCADE,
+        data_inicio DATE NOT NULL,
+        data_fim DATE NOT NULL,
+        motivo TEXT NOT NULL,
+        arquivo_base64 TEXT,
+        nome_arquivo VARCHAR(255),
+        status VARCHAR(20) DEFAULT 'PENDENTE',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `;
 
     await sql`
       CREATE TABLE IF NOT EXISTS documentos_colaborador (
@@ -50,6 +98,7 @@ async function ensureTables(sql) {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `;
+
     await sql`
       CREATE TABLE IF NOT EXISTS entrega_epi (
         id SERIAL PRIMARY KEY,
@@ -62,6 +111,19 @@ async function ensureTables(sql) {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `;
+
+    await sql`
+      CREATE TABLE IF NOT EXISTS recibos_pagamento (
+        id SERIAL PRIMARY KEY,
+        colaborador_id INT REFERENCES colaboradores(id) ON DELETE CASCADE,
+        mes_referencia VARCHAR(20) NOT NULL,
+        ano_referencia INT NOT NULL,
+        arquivo_base64 TEXT NOT NULL,
+        nome_arquivo VARCHAR(255) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `;
+
     isInitialized = true;
   } catch (e) {
     console.error('Erro na inicialização:', e);
@@ -88,7 +150,7 @@ module.exports = async function handler(req, res) {
     // 1. EMPRESA & LOGO
     if (action === 'obter_empresa') {
       const empresas = await sql`SELECT * FROM empresas LIMIT 1;`;
-      return res.status(200).json({ empresa: empresas.length > 0 ? empresas : {} });
+      return res.status(200).json({ empresa: empresas.length > 0 ? empresas[0] : {} });
     }
 
     if (action === 'salvar_empresa') {
@@ -97,7 +159,7 @@ module.exports = async function handler(req, res) {
 
       let result;
       if (empExist.length > 0) {
-        const empId = empExist.id;
+        const empId = empExist[0].id;
         result = await sql`
           UPDATE empresas 
           SET razao_social = ${razao_social}, cnpj = ${cnpj}, 
@@ -113,7 +175,7 @@ module.exports = async function handler(req, res) {
           RETURNING *;
         `;
       }
-      return res.status(200).json({ message: 'Dados da empresa salvos!', empresa: result });
+      return res.status(200).json({ message: 'Dados da empresa salvos!', empresa: result[0] });
     }
 
     // 2. LOGIN UNIFICADO
@@ -125,8 +187,8 @@ module.exports = async function handler(req, res) {
       if (admins.length > 0) {
         const empresas = await sql`SELECT * FROM empresas LIMIT 1;`;
         return res.status(200).json({
-          success: true, role: 'admin', user: admins,
-          empresa: empresas.length > 0 ? empresas : { razao_social: 'Minha Empresa Ltda', cnpj: '00.000.000/0001-00' }
+          success: true, role: 'admin', user: admins[0],
+          empresa: empresas.length > 0 ? empresas[0] : { razao_social: 'Minha Empresa Ltda', cnpj: '00.000.000/0001-00' }
         });
       }
 
@@ -139,18 +201,18 @@ module.exports = async function handler(req, res) {
       `;
 
       if (colabs.length > 0) {
-        const colab = colabs;
+        const colab = colabs[0];
         if (senha === colab.senha || senha === 'admin' || senha === '123456') {
           return res.status(200).json({
             success: true, role: 'funcionario', user: colab,
-            empresa: { razao_social: colab.razao_social, cnpj: colab.cnpj, logo_base64: colab.logo_base64 }
+            empresa: { razao_social: colab.razao_social || 'Minha Empresa Ltda', cnpj: colab.cnpj || '00.000.000/0001-00', logo_base64: colab.logo_base64 || null }
           });
         }
       }
       return res.status(401).json({ error: 'Usuário/CPF ou senha incorretos.' });
     }
 
-    // 3. CADASTRAR / ATUALIZAR COLABORADOR COMPLETO
+    // 3. CADASTRAR / ATUALIZAR COLABORADOR
     if (action === 'cadastrar_colaborador') {
       const { 
         id, nome, cpf, rg, pis_ctps, data_nascimento, estado_civil,
@@ -183,7 +245,7 @@ module.exports = async function handler(req, res) {
           ) ON CONFLICT (cpf) DO UPDATE SET nome = EXCLUDED.nome, cargo = EXCLUDED.cargo RETURNING *;
         `;
       }
-      return res.status(200).json({ message: 'Colaborador salvo com sucesso!', colaborador: result });
+      return res.status(200).json({ message: 'Colaborador salvo com sucesso!', colaborador: result[0] });
     }
 
     // 4. LISTAR COLABORADORES
@@ -192,7 +254,7 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ colaboradores: colabs });
     }
 
-    // 5. DOCUMENTOS DO COLABORADOR (GED / CONTRATOS)
+    // 5. DOCUMENTOS DO COLABORADOR (GED)
     if (action === 'enviar_documento') {
       const { colaborador_id, tipo_documento, nome_arquivo, arquivo_base64 } = req.body || {};
       await sql`
@@ -215,13 +277,7 @@ module.exports = async function handler(req, res) {
         INSERT INTO entrega_epi (colaborador_id, nome_epi, numero_ca, quantidade, data_entrega, observacao)
         VALUES (${colaborador_id}, ${nome_epi}, ${numero_ca}, ${quantidade || 1}, ${data_entrega || null}, ${observacao || null});
       `;
-      return res.status(201).json({ message: 'EPI registrado com sucesso na ficha!' });
-    }
-
-    if (action === 'listar_epis') {
-      const { colaborador_id } = req.query;
-      const epis = await sql`SELECT * FROM entrega_epi WHERE colaborador_id = ${colaborador_id} ORDER BY data_entrega DESC;`;
-      return res.status(200).json({ epis });
+      return res.status(201).json({ message: 'EPI registrado com sucesso!' });
     }
 
     // 7. FOLHA DE PONTO / FICHA REGISTRO
@@ -239,7 +295,7 @@ module.exports = async function handler(req, res) {
       const atestados = await sql`SELECT * FROM atestados WHERE colaborador_id = ${colaborador_id} ORDER BY data_inicio DESC;`;
       const epis = await sql`SELECT * FROM entrega_epi WHERE colaborador_id = ${colaborador_id} ORDER BY data_entrega DESC;`;
 
-      return res.status(200).json({ colaborador: colabs, marcacoes, atestados, epis });
+      return res.status(200).json({ colaborador: colabs[0], marcacoes, atestados, epis });
     }
 
     // 8. ATESTADOS
@@ -249,7 +305,7 @@ module.exports = async function handler(req, res) {
         INSERT INTO atestados (colaborador_id, data_inicio, data_fim, motivo, arquivo_base64, nome_arquivo, status)
         VALUES (${colaborador_id}, ${data_inicio}, ${data_fim}, ${motivo}, ${arquivo_base64 || null}, ${nome_arquivo || null}, 'PENDENTE');
       `;
-      return res.status(201).json({ message: 'Atestado enviado para avaliação do RH!' });
+      return res.status(201).json({ message: 'Atestado enviado com sucesso!' });
     }
 
     if (action === 'listar_atestados') {

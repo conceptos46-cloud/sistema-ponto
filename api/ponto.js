@@ -30,7 +30,7 @@ module.exports = async function handler(req, res) {
         return res.status(404).json({ error: 'Colaborador não encontrado.' });
       }
 
-      const colab = colaboradores;
+      const colab = colaboradores[0];
 
       const marcacoesHoje = await sql`
         SELECT id, tipo, data_hora, ip_origem
@@ -60,7 +60,7 @@ module.exports = async function handler(req, res) {
         const cpfLimpo = cpf.replace(/\D/g, '');
         const colabs = await sql`SELECT id FROM colaboradores WHERE cpf = ${cpfLimpo};`;
         if (colabs.length === 0) return res.status(404).json({ error: 'Colaborador não cadastrado.' });
-        colabId = colabs.id;
+        colabId = colabs[0].id;
       }
 
       const clientIp = req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '127.0.0.1';
@@ -71,7 +71,7 @@ module.exports = async function handler(req, res) {
         RETURNING id, data_hora, tipo, ip_origem;
       `;
 
-      return res.status(201).json({ message: 'Marcação registrada com sucesso!', marcacao: nova });
+      return res.status(201).json({ message: 'Marcação registrada com sucesso!', marcacao: nova[0] });
     }
 
     return res.status(405).json({ error: 'Método não permitido.' });
