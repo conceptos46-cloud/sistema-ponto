@@ -84,7 +84,7 @@
         </div>
       </div>
 
-      <!-- BATIDA DE PONTO E HISTÓRICO -->
+      <!-- BATIDA DE PONTO -->
       <div id="sec-func-ponto" class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
         <h3 class="text-sm font-bold text-slate-300 mb-4">Registrar Marcação de Ponto</h3>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
@@ -130,10 +130,9 @@
         <div id="lista-atestados-func" class="mt-6 space-y-2 text-xs"></div>
       </div>
 
-      <!-- MEUS DOCUMENTOS & CONTRATOS -->
+      <!-- MEUS DOCUMENTOS -->
       <div id="sec-func-docs" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6">
         <h3 class="text-sm font-bold text-slate-300 mb-4">Meus Documentos Pessoais & Contratos</h3>
-        <p class="text-xs text-slate-400 mb-4">Aqui você pode visualizar seus documentos arquivados no RH (Contrato de Trabalho, RG, CPF, etc.):</p>
         <div id="lista-docs-func" class="space-y-3 text-xs"></div>
       </div>
 
@@ -160,7 +159,7 @@
         <button onclick="mudarAbaAdmin('holerites')" id="abam-holerites" class="px-3 py-2 bg-slate-800 text-slate-300 font-bold text-xs rounded-xl hover:bg-slate-700">💵 Holerites</button>
       </div>
 
-      <!-- ABA: COLABORADORES (CADASTRO COMPLETO DE FICHA) -->
+      <!-- ABA: COLABORADORES -->
       <div id="sec-adm-colabs" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 no-print">
         <h3 class="text-sm font-bold text-slate-200 mb-4">Cadastro Completo de Colaborador</h3>
         <form onsubmit="cadastrarColaboradorCompleto(event)" class="space-y-4 mb-8">
@@ -241,7 +240,7 @@
         <div id="lista-colabs-adm" class="space-y-2 text-xs"></div>
       </div>
 
-      <!-- ABA: FICHA DE REGISTRO DE EMPREGADO (OFICIAL MTE / eSocial) -->
+      <!-- ABA: FICHA DE REGISTRO -->
       <div id="sec-adm-ficha" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6">
         <div class="flex flex-wrap gap-3 mb-6 no-print">
           <select id="ficha-colab-select" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs min-w-[200px]"></select>
@@ -257,7 +256,7 @@
         </div>
       </div>
 
-      <!-- ABA: FOLHA DE PONTO REP-P -->
+      <!-- ABA: FOLHA DE PONTO -->
       <div id="sec-adm-ponto" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6">
         <div class="flex flex-wrap gap-3 mb-6 no-print">
           <select id="folha-colab-select" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs min-w-[200px]"></select>
@@ -273,7 +272,7 @@
         </div>
       </div>
 
-      <!-- ABA: FICHA DE ENTREGA DE EPI (NR-6) -->
+      <!-- ABA: EPI (NR-6) -->
       <div id="sec-adm-epi" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6">
         <div class="max-w-lg space-y-4 mb-8 no-print">
           <h3 class="text-sm font-bold text-slate-200 mb-2">Registrar Entrega de EPI (NR-6)</h3>
@@ -284,10 +283,10 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs text-slate-300 mb-1">Nome do EPI:</label>
-              <input type="text" id="epi-nome" placeholder="Óculos de Proteção / Capacete" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
+              <input type="text" id="epi-nome" placeholder="Óculos de Proteção" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
             </div>
             <div>
-              <label class="block text-xs text-slate-300 mb-1">Nº do CA (Certificado):</label>
+              <label class="block text-xs text-slate-300 mb-1">Nº do CA:</label>
               <input type="text" id="epi-ca" placeholder="12345" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
             </div>
           </div>
@@ -320,7 +319,7 @@
         </div>
       </div>
 
-      <!-- ABA: CENTRAL DE DOCUMENTOS (GED / CONTRATOS) -->
+      <!-- ABA: CENTRAL DE DOCUMENTOS -->
       <div id="sec-adm-ged" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 no-print">
         <h3 class="text-sm font-bold text-slate-200 mb-4">Central de Documentos & Contratos de Trabalho</h3>
         <form onsubmit="enviarDocumentoGED(event)" class="max-w-lg space-y-4 mb-8">
@@ -413,6 +412,12 @@
   <script>
     let usuarioLogado = null;
 
+    function extrairObjeto(dado) {
+      if (!dado) return {};
+      if (Array.isArray(dado)) return dado[0] || {};
+      return dado;
+    }
+
     function atualizarRelogio() {
       const agora = new Date();
       document.getElementById('relogio').innerText = agora.toLocaleTimeString('pt-BR');
@@ -425,18 +430,19 @@
       try {
         const res = await fetch('/api/app?action=obter_empresa');
         const data = await res.json();
-        if (data.empresa) {
-          document.getElementById('nome-empresa-topo').innerText = data.empresa.razao_social || 'Minha Empresa Ltda';
-          if (data.empresa.logo_base64) {
+        const emp = extrairObjeto(data.empresa);
+        if (emp && emp.razao_social) {
+          document.getElementById('nome-empresa-topo').innerText = emp.razao_social;
+          if (emp.logo_base64) {
             document.getElementById('icon-logo-topo').classList.add('hidden');
             const img = document.getElementById('img-logo-topo');
-            img.src = data.empresa.logo_base64;
+            img.src = emp.logo_base64;
             img.classList.remove('hidden');
           }
           if (document.getElementById('emp-razao')) {
-            document.getElementById('emp-razao').value = data.empresa.razao_social || '';
-            document.getElementById('emp-cnpj').value = data.empresa.cnpj || '';
-            document.getElementById('emp-endereco').value = data.empresa.endereco || '';
+            document.getElementById('emp-razao').value = emp.razao_social || '';
+            document.getElementById('emp-cnpj').value = emp.cnpj || '';
+            document.getElementById('emp-endereco').value = emp.endereco || '';
           }
         }
       } catch (e) {}
@@ -468,13 +474,16 @@
         }
 
         usuarioLogado = data;
+        const userObj = extrairObjeto(data.user);
+        usuarioLogado.user = userObj;
+
         document.getElementById('tela-login').classList.add('hidden');
         document.getElementById('btn-logout').classList.remove('hidden');
 
         if (data.role === 'funcionario') {
           document.getElementById('painel-funcionario').classList.remove('hidden');
-          document.getElementById('func-nome').innerText = data.user.nome;
-          document.getElementById('func-info').innerText = `CPF: ${data.user.cpf} | ${data.user.cargo || 'Colaborador'}`;
+          document.getElementById('func-nome').innerText = userObj.nome || 'Funcionário';
+          document.getElementById('func-info').innerText = `CPF: ${userObj.cpf || ''} | ${userObj.cargo || 'Colaborador'}`;
           carregarPontoFuncionario();
           carregarAtestadosFuncionario();
           carregarDocumentosFuncionario();
@@ -492,7 +501,6 @@
 
     function deslogar() { location.reload(); }
 
-    // FUNCIONÁRIO
     function mudarAbaFunc(aba) {
       ['ponto', 'atestado', 'docs', 'holerites'].forEach(a => {
         const el = document.getElementById(`sec-func-${a}`);
@@ -535,7 +543,10 @@
 
     async function enviarAtestado(e) {
       e.preventDefault();
-      const file = document.getElementById('atest-arquivo').files;
+      const fileInput = document.getElementById('atest-arquivo');
+      const file = fileInput.files[0];
+      if (!file) return;
+
       const reader = new FileReader();
       reader.onload = async function() {
         await fetch('/api/app', {
@@ -556,7 +567,7 @@
         document.getElementById('msg-atest-func').classList.remove('hidden');
         carregarAtestadosFuncionario();
       };
-      if (file) reader.readAsDataURL(file);
+      reader.readAsDataURL(file);
     }
 
     async function carregarAtestadosFuncionario() {
@@ -592,7 +603,6 @@
       `).join('');
     }
 
-    // ADM
     function mudarAbaAdmin(aba) {
       ['colabs', 'ficha', 'ponto', 'epi', 'ged', 'empresa', 'atestados', 'holerites'].forEach(a => {
         document.getElementById(`sec-adm-${a}`).classList.toggle('hidden', a !== aba);
@@ -666,16 +676,17 @@
 
     async function carregarFichaRegistroOficial() {
       const colabId = document.getElementById('ficha-colab-select').value;
+      if (!colabId) { alert('Selecione um colaborador primeiro!'); return; }
       const res = await fetch(`/api/app?action=gerar_ficha_registro&colaborador_id=${colabId}`);
       const data = await res.json();
-      const c = data.colaborador;
+      const c = extrairObjeto(data.colaborador);
 
       document.getElementById('relatorio-ficha-registro').innerHTML = `
         <div class="p-8 bg-white text-black rounded-2xl shadow-xl ficha-a4 border border-slate-300">
           <div class="flex justify-between items-center border-b-2 border-black pb-4 mb-4">
             <div>
-              <h2 class="font-bold text-xl uppercase">${c.razao_social}</h2>
-              <p class="text-xs">CNPJ: ${c.cnpj} | ${c.emp_endereco || ''}</p>
+              <h2 class="font-bold text-xl uppercase">${c.razao_social || 'EMPRESA'}</h2>
+              <p class="text-xs">CNPJ: ${c.cnpj || '--'} | ${c.emp_endereco || ''}</p>
             </div>
             <div class="text-right">
               <span class="text-xs font-bold border border-black px-2 py-1">FICHA DE REGISTRO DE EMPREGADO</span>
@@ -684,8 +695,8 @@
 
           <h3 class="font-bold text-sm bg-slate-200 px-2 py-1 border border-black mb-2">1. DADOS PESSOAIS DO TRABALHADOR</h3>
           <div class="grid grid-cols-2 gap-2 mb-4">
-            <div><b>Nome Completo:</b> ${c.nome}</div>
-            <div><b>CPF:</b> ${c.cpf}</div>
+            <div><b>Nome Completo:</b> ${c.nome || '--'}</div>
+            <div><b>CPF:</b> ${c.cpf || '--'}</div>
             <div><b>RG:</b> ${c.rg || 'Não informado'}</div>
             <div><b>PIS / CTPS:</b> ${c.pis_ctps || 'Não informado'}</div>
             <div><b>Data Nasc:</b> ${c.data_nascimento || '--'}</div>
@@ -710,6 +721,52 @@
       `;
     }
 
+    async function carregarFolhaPontoCompleta() {
+      const colabId = document.getElementById('folha-colab-select').value;
+      if (!colabId) { alert('Selecione um colaborador primeiro!'); return; }
+      const res = await fetch(`/api/app?action=gerar_folha_ponto&colaborador_id=${colabId}`);
+      const data = await res.json();
+      const c = extrairObjeto(data.colaborador);
+
+      document.getElementById('relatorio-folha-ponto').innerHTML = `
+        <div class="p-6 bg-slate-900/90 rounded-2xl border border-slate-800 folha-ponto">
+          <div class="flex justify-between items-center border-b border-slate-700 pb-4 mb-4">
+            <div>
+              <h3 class="font-bold text-lg text-emerald-400">${c.razao_social || 'EMPRESA'}</h3>
+              <p class="text-xs text-slate-400">CNPJ: ${c.cnpj || '--'}</p>
+            </div>
+            <div class="text-right">
+              <div class="font-bold text-slate-200">FOLHA DE PONTO / ESPELHO DE JORNADA</div>
+              <div class="text-xs text-slate-400">REP-P Portaria 671/2021 MTE</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 p-3 bg-slate-950 rounded-xl border border-slate-800 text-xs mb-4">
+            <div><b>Colaborador:</b> ${c.nome || '--'}</div>
+            <div><b>CPF:</b> ${c.cpf || '--'}</div>
+            <div><b>Cargo:</b> ${c.cargo || 'Colaborador'}</div>
+          </div>
+          <table class="w-full text-left text-xs border-collapse mb-6">
+            <thead>
+              <tr class="border-b border-slate-700 text-slate-400">
+                <th class="py-2">Data / Hora</th>
+                <th class="py-2">Tipo de Batida</th>
+                <th class="py-2">Origem IP</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${(data.marcacoes || []).map(m => `
+                <tr class="border-b border-slate-800/50">
+                  <td class="py-2 font-mono">${new Date(m.data_hora).toLocaleString('pt-BR')}</td>
+                  <td class="py-2 font-bold ${m.tipo === 'ENTRADA' ? 'text-emerald-400' : 'text-amber-400'}">${m.tipo}</td>
+                  <td class="py-2 text-slate-400">${m.ip_origem || 'Web'}</td>
+                </tr>
+              `).join('') || '<tr><td colspan="3" class="py-4 text-center text-slate-500 italic">Sem registros.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
     async function registrarEPI(e) {
       e.preventDefault();
       await fetch('/api/app', {
@@ -730,18 +787,19 @@
 
     async function carregarFichaEPIOficial() {
       const colabId = document.getElementById('epi-colab-select').value;
+      if (!colabId) { alert('Selecione um colaborador primeiro!'); return; }
       const res = await fetch(`/api/app?action=gerar_folha_ponto&colaborador_id=${colabId}`);
       const data = await res.json();
-      const c = data.colaborador;
+      const c = extrairObjeto(data.colaborador);
 
       document.getElementById('relatorio-ficha-epi').innerHTML = `
         <div class="p-8 bg-white text-black rounded-2xl shadow-xl ficha-a4 border border-slate-300">
           <div class="border-b-2 border-black pb-3 mb-4">
-            <h2 class="font-bold text-lg uppercase">${c.razao_social}</h2>
+            <h2 class="font-bold text-lg uppercase">${c.razao_social || 'EMPRESA'}</h2>
             <p class="text-xs">FICHA DE CONTROLE E ENTREGA DE EPI (NR-6 / MTE)</p>
           </div>
           <div class="mb-4">
-            <b>Colaborador:</b> ${c.nome} | <b>CPF:</b> ${c.cpf} | <b>Cargo:</b> ${c.cargo}
+            <b>Colaborador:</b> ${c.nome || '--'} | <b>CPF:</b> ${c.cpf || '--'} | <b>Cargo:</b> ${c.cargo || '--'}
           </div>
 
           <table class="w-full border-collapse border border-black text-xs mb-6">
@@ -774,7 +832,10 @@
 
     async function enviarDocumentoGED(e) {
       e.preventDefault();
-      const file = document.getElementById('ged-file').files;
+      const fileInput = document.getElementById('ged-file');
+      const file = fileInput.files[0];
+      if (!file) return;
+
       const reader = new FileReader();
       reader.onload = async function() {
         await fetch('/api/app', {
@@ -790,57 +851,14 @@
         });
         alert('Documento enviado com sucesso para a pasta do colaborador!');
       };
-      if (file) reader.readAsDataURL(file);
-    }
-
-    async function carregarFolhaPontoCompleta() {
-      const colabId = document.getElementById('folha-colab-select').value;
-      const res = await fetch(`/api/app?action=gerar_folha_ponto&colaborador_id=${colabId}`);
-      const data = await res.json();
-      const c = data.colaborador;
-
-      document.getElementById('relatorio-folha-ponto').innerHTML = `
-        <div class="p-6 bg-slate-900/90 rounded-2xl border border-slate-800 folha-ponto">
-          <div class="flex justify-between items-center border-b border-slate-700 pb-4 mb-4">
-            <div>
-              <h3 class="font-bold text-lg text-emerald-400">${c.razao_social}</h3>
-              <p class="text-xs text-slate-400">CNPJ: ${c.cnpj}</p>
-            </div>
-            <div class="text-right">
-              <div class="font-bold text-slate-200">FOLHA DE PONTO / ESPELHO DE JORNADA</div>
-              <div class="text-xs text-slate-400">REP-P Portaria 671/2021 MTE</div>
-            </div>
-          </div>
-          <div class="grid grid-cols-3 gap-2 p-3 bg-slate-950 rounded-xl border border-slate-800 text-xs mb-4">
-            <div><b>Colaborador:</b> ${c.nome}</div>
-            <div><b>CPF:</b> ${c.cpf}</div>
-            <div><b>Cargo:</b> ${c.cargo || 'Colaborador'}</div>
-          </div>
-          <table class="w-full text-left text-xs border-collapse mb-6">
-            <thead>
-              <tr class="border-b border-slate-700 text-slate-400">
-                <th class="py-2">Data / Hora</th>
-                <th class="py-2">Tipo de Batida</th>
-                <th class="py-2">Origem IP</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${(data.marcacoes || []).map(m => `
-                <tr class="border-b border-slate-800/50">
-                  <td class="py-2 font-mono">${new Date(m.data_hora).toLocaleString('pt-BR')}</td>
-                  <td class="py-2 font-bold ${m.tipo === 'ENTRADA' ? 'text-emerald-400' : 'text-amber-400'}">${m.tipo}</td>
-                  <td class="py-2 text-slate-400">${m.ip_origem || 'Web'}</td>
-                </tr>
-              `).join('') || '<tr><td colspan="3" class="py-4 text-center text-slate-500 italic">Sem registros.</td></tr>'}
-            </tbody>
-          </table>
-        </div>
-      `;
+      reader.readAsDataURL(file);
     }
 
     async function salvarEmpresa(e) {
       e.preventDefault();
-      const file = document.getElementById('emp-logo-file').files;
+      const fileInput = document.getElementById('emp-logo-file');
+      const file = fileInput.files[0];
+
       const salvar = async (logoBase64 = null) => {
         await fetch('/api/app', {
           method: 'POST',
@@ -856,6 +874,7 @@
         carregarEmpresaTopo();
         alert('Dados da empresa atualizados!');
       };
+
       if (file) {
         const reader = new FileReader();
         reader.onload = () => salvar(reader.result);
@@ -890,7 +909,10 @@
 
     async function enviarHolerite(e) {
       e.preventDefault();
-      const file = document.getElementById('holerite-file').files;
+      const fileInput = document.getElementById('holerite-file');
+      const file = fileInput.files[0];
+      if (!file) return;
+
       const reader = new FileReader();
       reader.onload = async function() {
         await fetch('/api/app', {
@@ -907,7 +929,7 @@
         });
         alert('Holerite disponibilizado!');
       };
-      if (file) reader.readAsDataURL(file);
+      reader.readAsDataURL(file);
     }
   </script>
 </body>

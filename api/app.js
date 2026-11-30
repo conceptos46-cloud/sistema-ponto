@@ -283,6 +283,8 @@ module.exports = async function handler(req, res) {
     // 7. FOLHA DE PONTO / FICHA REGISTRO
     if (action === 'gerar_folha_ponto' || action === 'gerar_ficha_registro') {
       const { colaborador_id } = req.query;
+      if (!colaborador_id) return res.status(400).json({ error: 'ID do colaborador é obrigatório.' });
+
       const colabs = await sql`
         SELECT c.*, e.razao_social, e.cnpj, e.logo_base64, e.endereco as emp_endereco, e.cidade as emp_cidade, e.uf as emp_uf
         FROM colaboradores c
