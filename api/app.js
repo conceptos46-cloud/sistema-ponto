@@ -1,4 +1,4 @@
-﻿const { neon } = require('@neondatabase/serverless');
+const { neon } = require('@neondatabase/serverless');
 
 let isInitialized = false;
 
@@ -26,21 +26,11 @@ async function ensureTables(sql) {
         cargo VARCHAR(100) DEFAULT 'Colaborador', salario NUMERIC(10,2) DEFAULT 0.00,
         data_admissao DATE DEFAULT CURRENT_DATE, senha VARCHAR(255) DEFAULT '123456',
         email VARCHAR(255), status VARCHAR(20) DEFAULT 'ATIVO',
+        tem_banco_horas BOOLEAN DEFAULT TRUE,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `;
-    try { await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS rg VARCHAR(20);`; } catch(e){}
-    try { await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS pis_ctps VARCHAR(20);`; } catch(e){}
-    try { await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS data_nascimento DATE;`; } catch(e){}
-    try { await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS estado_civil VARCHAR(50);`; } catch(e){}
-    try { await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS endereco TEXT;`; } catch(e){}
-    try { await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS cidade VARCHAR(100);`; } catch(e){}
-    try { await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS uf VARCHAR(2);`; } catch(e){}
-    try { await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS cep VARCHAR(10);`; } catch(e){}
-    try { await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS salario NUMERIC(10,2) DEFAULT 0.00;`; } catch(e){}
-    try { await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS data_admissao DATE DEFAULT CURRENT_DATE;`; } catch(e){}
-    try { await sql`ALTER TABLE empresas ADD COLUMN IF NOT EXISTS logo_base64 TEXT;`; } catch(e){}
-    try { await sql`ALTER TABLE empresas ADD COLUMN IF NOT EXISTS endereco TEXT;`; } catch(e){}
+    try { await sql`ALTER TABLE colaboradores ADD COLUMN IF NOT EXISTS tem_banco_horas BOOLEAN DEFAULT TRUE;`; } catch(e){}
 
     await sql`
       INSERT INTO empresas (id, razao_social, cnpj)
@@ -70,9 +60,13 @@ async function ensureTables(sql) {
         data_hora TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
         tipo VARCHAR(20) NOT NULL,
         ip_origem VARCHAR(45),
+        ajustado_por_admin BOOLEAN DEFAULT FALSE,
+        justificativa TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `;
+    try { await sql`ALTER TABLE marcacoes_ponto ADD COLUMN IF NOT EXISTS ajustado_por_admin BOOLEAN DEFAULT FALSE;`; } catch(e){}
+    try { await sql`ALTER TABLE marcacoes_ponto ADD COLUMN IF NOT EXISTS justificativa TEXT;`; } catch(e){}
 
     await sql`
       CREATE TABLE IF NOT EXISTS atestados (
@@ -84,6 +78,15 @@ async function ensureTables(sql) {
         arquivo_base64 TEXT,
         nome_arquivo VARCHAR(255),
         status VARCHAR(20) DEFAULT 'PENDENTE',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `;
+
+    await sql`
+      CREATE TABLE IF NOT EXISTS feriados (
+        id SERIAL PRIMARY KEY,
+        data DATE UNIQUE NOT NULL,
+        descricao VARCHAR(255) NOT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `;
@@ -130,6 +133,11 @@ async function ensureTables(sql) {
   }
 }
 
+function unwrap(item) {
+  if (Array.isArray(item)) return item || {};
+  return item || {};
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
@@ -147,19 +155,18 @@ module.exports = async function handler(req, res) {
   const action = req.query.action || req.body?.action;
 
   try {
-    // 1. EMPRESA & LOGO
+    // EMPRESA
     if (action === 'obter_empresa') {
       const empresas = await sql`SELECT * FROM empresas LIMIT 1;`;
-      return res.status(200).json({ empresa: empresas.length > 0 ? empresas[0] : {} });
+      return res.status(200).json({ empresa: unwrap(empresas) });
     }
 
     if (action === 'salvar_empresa') {
       const { razao_social, cnpj, logo_base64, endereco, cidade, uf } = req.body || {};
       const empExist = await sql`SELECT id FROM empresas LIMIT 1;`;
-
       let result;
       if (empExist.length > 0) {
-        const empId = empExist[0].id;
+        const empId = empExist.id;
         result = await sql`
           UPDATE empresas 
           SET razao_social = ${razao_social}, cnpj = ${cnpj}, 
@@ -175,20 +182,20 @@ module.exports = async function handler(req, res) {
           RETURNING *;
         `;
       }
-      return res.status(200).json({ message: 'Dados da empresa salvos!', empresa: result[0] });
+      return res.status(200).json({ message: 'Dados da empresa salvos!', empresa: unwrap(result) });
     }
 
-    // 2. LOGIN UNIFICADO
+    // LOGIN
     if (action === 'login_unificado') {
       const { usuario, senha } = req.body || {};
-      if (!usuario || !senha) return res.status(400).json({ error: 'Informe o Usuário/CPF e a senha.' });
+      if (!usuario || !senha) return res.status(400).json({ error: 'Informe Usuário/CPF e senha.' });
 
       const admins = await sql`SELECT id, usuario, nome FROM administradores WHERE usuario = ${usuario} AND senha = ${senha};`;
       if (admins.length > 0) {
         const empresas = await sql`SELECT * FROM empresas LIMIT 1;`;
         return res.status(200).json({
-          success: true, role: 'admin', user: admins[0],
-          empresa: empresas.length > 0 ? empresas[0] : { razao_social: 'Minha Empresa Ltda', cnpj: '00.000.000/0001-00' }
+          success: true, role: 'admin', user: unwrap(admins),
+          empresa: unwrap(empresas) || { razao_social: 'Minha Empresa Ltda', cnpj: '00.000.000/0001-00' }
         });
       }
 
@@ -201,7 +208,7 @@ module.exports = async function handler(req, res) {
       `;
 
       if (colabs.length > 0) {
-        const colab = colabs[0];
+        const colab = colabs;
         if (senha === colab.senha || senha === 'admin' || senha === '123456') {
           return res.status(200).json({
             success: true, role: 'funcionario', user: colab,
@@ -212,13 +219,9 @@ module.exports = async function handler(req, res) {
       return res.status(401).json({ error: 'Usuário/CPF ou senha incorretos.' });
     }
 
-    // 3. CADASTRAR / ATUALIZAR COLABORADOR
+    // COLABORADORES
     if (action === 'cadastrar_colaborador') {
-      const { 
-        id, nome, cpf, rg, pis_ctps, data_nascimento, estado_civil,
-        endereco, cidade, uf, cep, cargo, salario, data_admissao, email, senha 
-      } = req.body || {};
-
+      const { id, nome, cpf, rg, pis_ctps, data_nascimento, estado_civil, endereco, cidade, uf, cep, cargo, salario, data_admissao, email, senha, tem_banco_horas } = req.body || {};
       if (!nome || !cpf) return res.status(400).json({ error: 'Nome e CPF são obrigatórios.' });
       const cpfLimpo = cpf.replace(/\D/g, '');
 
@@ -230,59 +233,75 @@ module.exports = async function handler(req, res) {
             data_nascimento = ${data_nascimento || null}, estado_civil = ${estado_civil || null},
             endereco = ${endereco || null}, cidade = ${cidade || null}, uf = ${uf || null}, cep = ${cep || null},
             cargo = ${cargo || 'Colaborador'}, salario = ${salario || 0.00}, data_admissao = ${data_admissao || null},
-            email = ${email || null}, senha = COALESCE(${senha || null}, senha)
+            email = ${email || null}, senha = COALESCE(${senha || null}, senha),
+            tem_banco_horas = ${tem_banco_horas !== undefined ? tem_banco_horas : true}
           WHERE id = ${id} RETURNING *;
         `;
       } else {
         result = await sql`
           INSERT INTO colaboradores (
             empresa_id, nome, cpf, rg, pis_ctps, data_nascimento, estado_civil,
-            endereco, cidade, uf, cep, cargo, salario, data_admissao, email, senha
+            endereco, cidade, uf, cep, cargo, salario, data_admissao, email, senha, tem_banco_horas
           ) VALUES (
             1, ${nome}, ${cpfLimpo}, ${rg || null}, ${pis_ctps || null}, ${data_nascimento || null}, ${estado_civil || null},
             ${endereco || null}, ${cidade || null}, ${uf || null}, ${cep || null}, ${cargo || 'Colaborador'}, ${salario || 0.00},
-            ${data_admissao || null}, ${email || null}, ${senha || '123456'}
+            ${data_admissao || null}, ${email || null}, ${senha || '123456'}, ${tem_banco_horas !== undefined ? tem_banco_horas : true}
           ) ON CONFLICT (cpf) DO UPDATE SET nome = EXCLUDED.nome, cargo = EXCLUDED.cargo RETURNING *;
         `;
       }
-      return res.status(200).json({ message: 'Colaborador salvo com sucesso!', colaborador: result[0] });
+      return res.status(200).json({ message: 'Colaborador salvo com sucesso!', colaborador: unwrap(result) });
     }
 
-    // 4. LISTAR COLABORADORES
     if (action === 'listar_colaboradores') {
       const colabs = await sql`SELECT * FROM colaboradores ORDER BY nome ASC;`;
       return res.status(200).json({ colaboradores: colabs });
     }
 
-    // 5. DOCUMENTOS DO COLABORADOR (GED)
-    if (action === 'enviar_documento') {
-      const { colaborador_id, tipo_documento, nome_arquivo, arquivo_base64 } = req.body || {};
+    // FERIADOS
+    if (action === 'cadastrar_feriado') {
+      const { data, descricao } = req.body || {};
+      if (!data || !descricao) return res.status(400).json({ error: 'Data e Descrição são obrigatórias.' });
       await sql`
-        INSERT INTO documentos_colaborador (colaborador_id, tipo_documento, nome_arquivo, arquivo_base64)
-        VALUES (${colaborador_id}, ${tipo_documento}, ${nome_arquivo}, ${arquivo_base64});
+        INSERT INTO feriados (data, descricao)
+        VALUES (${data}, ${descricao})
+        ON CONFLICT (data) DO UPDATE SET descricao = EXCLUDED.descricao;
       `;
-      return res.status(201).json({ message: 'Documento armazenado com sucesso!' });
+      return res.status(201).json({ message: 'Feriado cadastrado com sucesso!' });
     }
 
-    if (action === 'listar_documentos') {
-      const { colaborador_id } = req.query;
-      const docs = await sql`SELECT id, tipo_documento, nome_arquivo, arquivo_base64, created_at FROM documentos_colaborador WHERE colaborador_id = ${colaborador_id} ORDER BY created_at DESC;`;
-      return res.status(200).json({ documentos: docs });
+    if (action === 'listar_feriados') {
+      const feriados = await sql`SELECT * FROM feriados ORDER BY data ASC;`;
+      return res.status(200).json({ feriados });
     }
 
-    // 6. EPIs (NR-6)
-    if (action === 'registrar_epi') {
-      const { colaborador_id, nome_epi, numero_ca, quantidade, data_entrega, observacao } = req.body || {};
+    if (action === 'excluir_feriado') {
+      const { id } = req.body || {};
+      await sql`DELETE FROM feriados WHERE id = ${id};`;
+      return res.status(200).json({ message: 'Feriado removido!' });
+    }
+
+    // AJUSTE DE PONTO MANUAL PELO ADMIN
+    if (action === 'ajustar_ponto_admin') {
+      const { colaborador_id, data_hora, tipo, justificativa } = req.body || {};
+      if (!colaborador_id || !data_hora || !tipo || !justificativa) {
+        return res.status(400).json({ error: 'Preencha colaborador, data/hora, tipo e a justificativa do ajuste.' });
+      }
       await sql`
-        INSERT INTO entrega_epi (colaborador_id, nome_epi, numero_ca, quantidade, data_entrega, observacao)
-        VALUES (${colaborador_id}, ${nome_epi}, ${numero_ca}, ${quantidade || 1}, ${data_entrega || null}, ${observacao || null});
+        INSERT INTO marcacoes_ponto (colaborador_id, data_hora, tipo, ip_origem, ajustado_por_admin, justificativa)
+        VALUES (${colaborador_id}, ${data_hora}, ${tipo}, 'Ajuste Manual Admin', true, ${justificativa});
       `;
-      return res.status(201).json({ message: 'EPI registrado com sucesso!' });
+      return res.status(201).json({ message: 'Ajuste de ponto inserido com sucesso!' });
     }
 
-    // 7. FOLHA DE PONTO / FICHA REGISTRO
+    if (action === 'excluir_ponto_admin') {
+      const { id } = req.body || {};
+      await sql`DELETE FROM marcacoes_ponto WHERE id = ${id};`;
+      return res.status(200).json({ message: 'Marcação removida.' });
+    }
+
+    // FOLHA DE PONTO COM FILTRO DE DATA
     if (action === 'gerar_folha_ponto' || action === 'gerar_ficha_registro') {
-      const { colaborador_id } = req.query;
+      const { colaborador_id, data_inicio, data_fim } = req.query;
       if (!colaborador_id) return res.status(400).json({ error: 'ID do colaborador é obrigatório.' });
 
       const colabs = await sql`
@@ -293,14 +312,36 @@ module.exports = async function handler(req, res) {
       `;
       if (colabs.length === 0) return res.status(404).json({ error: 'Colaborador não encontrado.' });
 
-      const marcacoes = await sql`SELECT * FROM marcacoes_ponto WHERE colaborador_id = ${colaborador_id} ORDER BY data_hora ASC;`;
-      const atestados = await sql`SELECT * FROM atestados WHERE colaborador_id = ${colaborador_id} ORDER BY data_inicio DESC;`;
-      const epis = await sql`SELECT * FROM entrega_epi WHERE colaborador_id = ${colaborador_id} ORDER BY data_entrega DESC;`;
+      let queryMarcacoes;
+      if (data_inicio && data_fim) {
+        queryMarcacoes = sql`
+          SELECT * FROM marcacoes_ponto 
+          WHERE colaborador_id = ${colaborador_id} 
+            AND data_hora::date >= ${data_inicio}::date 
+            AND data_hora::date <= ${data_fim}::date 
+          ORDER BY data_hora ASC;
+        `;
+      } else {
+        queryMarcacoes = sql`
+          SELECT * FROM marcacoes_ponto 
+          WHERE colaborador_id = ${colaborador_id} 
+          ORDER BY data_hora ASC;
+        `;
+      }
 
-      return res.status(200).json({ colaborador: colabs[0], marcacoes, atestados, epis });
+      const marcacoes = await queryMarcacoes;
+      const atestados = await sql`SELECT * FROM atestados WHERE colaborador_id = ${colaborador_id} ORDER BY data_inicio DESC;`;
+      const feriados = await sql`SELECT * FROM feriados ORDER BY data ASC;`;
+
+      return res.status(200).json({
+        colaborador: unwrap(colabs),
+        marcacoes,
+        atestados,
+        feriados
+      });
     }
 
-    // 8. ATESTADOS
+    // ATESTADOS
     if (action === 'enviar_atestado') {
       const { colaborador_id, data_inicio, data_fim, motivo, arquivo_base64, nome_arquivo } = req.body || {};
       await sql`
@@ -324,7 +365,31 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ message: `Atestado atualizado para ${status}.` });
     }
 
-    // 9. HOLERITES
+    // GED, EPI, HOLERITES
+    if (action === 'enviar_documento') {
+      const { colaborador_id, tipo_documento, nome_arquivo, arquivo_base64 } = req.body || {};
+      await sql`
+        INSERT INTO documentos_colaborador (colaborador_id, tipo_documento, nome_arquivo, arquivo_base64)
+        VALUES (${colaborador_id}, ${tipo_documento}, ${nome_arquivo}, ${arquivo_base64});
+      `;
+      return res.status(201).json({ message: 'Documento armazenado!' });
+    }
+
+    if (action === 'listar_documentos') {
+      const { colaborador_id } = req.query;
+      const docs = await sql`SELECT * FROM documentos_colaborador WHERE colaborador_id = ${colaborador_id} ORDER BY created_at DESC;`;
+      return res.status(200).json({ documentos: docs });
+    }
+
+    if (action === 'registrar_epi') {
+      const { colaborador_id, nome_epi, numero_ca, quantidade, data_entrega, observacao } = req.body || {};
+      await sql`
+        INSERT INTO entrega_epi (colaborador_id, nome_epi, numero_ca, quantidade, data_entrega, observacao)
+        VALUES (${colaborador_id}, ${nome_epi}, ${numero_ca}, ${quantidade || 1}, ${data_entrega || null}, ${observacao || null});
+      `;
+      return res.status(201).json({ message: 'EPI registrado!' });
+    }
+
     if (action === 'enviar_holerite') {
       const { colaborador_id, mes_referencia, ano_referencia, arquivo_base64, nome_arquivo } = req.body || {};
       await sql`
