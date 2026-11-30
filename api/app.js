@@ -1,5 +1,91 @@
 ﻿const { neon } = require('@neondatabase/serverless');
 
+let isInitialized = false;
+
+async function ensureTables(sql) {
+  if (isInitialized) return;
+  try {
+    await sql`
+      CREATE TABLE IF NOT EXISTS empresas (
+        id SERIAL PRIMARY KEY,
+        razao_social VARCHAR(255) NOT NULL DEFAULT 'Minha Empresa Ltda',
+        cnpj VARCHAR(18) UNIQUE NOT NULL DEFAULT '00.000.000/0001-00',
+        logo_base64 TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `;
+    await sql`
+      INSERT INTO empresas (id, razao_social, cnpj)
+      VALUES (1, 'Minha Empresa Ltda', '00.000.000/0001-00')
+      ON CONFLICT (id) DO NOTHING;
+    `;
+    await sql`
+      CREATE TABLE IF NOT EXISTS colaboradores (
+        id SERIAL PRIMARY KEY,
+        empresa_id INT REFERENCES empresas(id) ON DELETE SET NULL DEFAULT 1,
+        nome VARCHAR(255) NOT NULL,
+        cpf VARCHAR(14) UNIQUE NOT NULL,
+        senha VARCHAR(255) DEFAULT '123456',
+        email VARCHAR(255),
+        cargo VARCHAR(100) DEFAULT 'Colaborador',
+        status VARCHAR(20) DEFAULT 'ATIVO',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `;
+    await sql`
+      CREATE TABLE IF NOT EXISTS administradores (
+        id SERIAL PRIMARY KEY,
+        usuario VARCHAR(50) UNIQUE NOT NULL,
+        senha VARCHAR(255) NOT NULL,
+        nome VARCHAR(100) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `;
+    await sql`
+      INSERT INTO administradores (usuario, senha, nome)
+      VALUES ('admin', 'admin', 'Administrador do Sistema')
+      ON CONFLICT (usuario) DO NOTHING;
+    `;
+    await sql`
+      CREATE TABLE IF NOT EXISTS marcacoes_ponto (
+        id SERIAL PRIMARY KEY,
+        colaborador_id INT REFERENCES colaboradores(id) ON DELETE CASCADE,
+        data_hora TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        tipo VARCHAR(20) NOT NULL,
+        ip_origem VARCHAR(45),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `;
+    await sql`
+      CREATE TABLE IF NOT EXISTS atestados (
+        id SERIAL PRIMARY KEY,
+        colaborador_id INT REFERENCES colaboradores(id) ON DELETE CASCADE,
+        data_inicio DATE NOT NULL,
+        data_fim DATE NOT NULL,
+        motivo TEXT NOT NULL,
+        arquivo_base64 TEXT,
+        nome_arquivo VARCHAR(255),
+        status VARCHAR(20) DEFAULT 'PENDENTE',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `;
+    await sql`
+      CREATE TABLE IF NOT EXISTS recibos_pagamento (
+        id SERIAL PRIMARY KEY,
+        colaborador_id INT REFERENCES colaboradores(id) ON DELETE CASCADE,
+        mes_referencia VARCHAR(20) NOT NULL,
+        ano_referencia INT NOT NULL,
+        arquivo_base64 TEXT NOT NULL,
+        nome_arquivo VARCHAR(255) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `;
+    isInitialized = true;
+  } catch (e) {
+    console.error('Erro na auto-inicialização das tabelas:', e);
+  }
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
@@ -8,17 +94,19 @@ module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   if (!process.env.DATABASE_URL) {
-    return res.status(500).json({ error: 'DATABASE_URL não configurada no servidor.' });
+    return res.status(500).json({ error: 'DATABASE_URL não configurada nas Environment Variables da Vercel.' });
   }
 
   const sql = neon(process.env.DATABASE_URL);
+  await ensureTables(sql);
+
   const action = req.query.action || req.body?.action;
 
   try {
     // 1. EMPRESA & LOGO
     if (action === 'obter_empresa') {
       const empresas = await sql`SELECT id, razao_social, cnpj, logo_base64 FROM empresas LIMIT 1;`;
-      return res.status(200).json({ empresa: empresas[0] || {} });
+      return res.status(200).json({ empresa: empresas.length > 0 ? empresas : {} });
     }
 
     if (action === 'salvar_empresa') {
@@ -29,7 +117,7 @@ module.exports = async function handler(req, res) {
 
       let result;
       if (empExist.length > 0) {
-        const empId = empExist[0].id;
+        const empId = empExist.id;
         if (logo_base64) {
           result = await sql`
             UPDATE empresas 
@@ -52,7 +140,7 @@ module.exports = async function handler(req, res) {
           RETURNING *;
         `;
       }
-      return res.status(200).json({ message: 'Dados da empresa e logo salvos com sucesso!', empresa: result[0] });
+      return res.status(200).json({ message: 'Dados da empresa e logo salvos com sucesso!', empresa: result });
     }
 
     // 2. LOGIN UNIFICADO
@@ -64,11 +152,12 @@ module.exports = async function handler(req, res) {
       const admins = await sql`SELECT id, usuario, nome FROM administradores WHERE usuario = ${usuario} AND senha = ${senha};`;
       if (admins.length > 0) {
         const empresas = await sql`SELECT * FROM empresas LIMIT 1;`;
+        const empObj = empresas.length > 0 ? empresas : { razao_social: 'Minha Empresa Ltda', cnpj: '00.000.000/0001-00' };
         return res.status(200).json({
           success: true,
           role: 'admin',
-          user: admins[0],
-          empresa: empresas[0] || { razao_social: 'Minha Empresa Ltda', cnpj: '00.000.000/0001-00' }
+          user: admins,
+          empresa: empObj
         });
       }
 
@@ -82,7 +171,7 @@ module.exports = async function handler(req, res) {
       `;
 
       if (colabs.length > 0) {
-        const colab = colabs[0];
+        const colab = colabs;
         if (senha === colab.senha || senha === 'admin' || senha === '123456') {
           return res.status(200).json({
             success: true,
@@ -113,7 +202,7 @@ module.exports = async function handler(req, res) {
       const cpfLimpo = cpf.replace(/\D/g, '');
 
       const emp = await sql`SELECT id FROM empresas LIMIT 1;`;
-      const empresaId = emp.length > 0 ? emp[0].id : null;
+      const empresaId = emp.length > 0 ? emp.id : 1;
 
       const novo = await sql`
         INSERT INTO colaboradores (empresa_id, nome, cpf, email, cargo, senha)
@@ -125,7 +214,7 @@ module.exports = async function handler(req, res) {
           senha = COALESCE(EXCLUDED.senha, colaboradores.senha)
         RETURNING id, nome, cpf, cargo;
       `;
-      return res.status(201).json({ message: 'Colaborador salvo com sucesso!', colaborador: novo[0] });
+      return res.status(201).json({ message: 'Colaborador salvo com sucesso!', colaborador: novo });
     }
 
     // 4. LISTAR COLABORADORES
@@ -163,7 +252,7 @@ module.exports = async function handler(req, res) {
       `;
 
       return res.status(200).json({
-        colaborador: colabs[0],
+        colaborador: colabs,
         marcacoes,
         atestados
       });

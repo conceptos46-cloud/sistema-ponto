@@ -31,7 +31,7 @@ module.exports = async function handler(req, res) {
         return res.status(404).json({ error: 'Colaborador não encontrado com o CPF informado.' });
       }
 
-      const colaborador = colaboradores[0];
+      const colaborador = colaboradores;
 
       const marcacoes = await sql`
         SELECT id, tipo, data_hora, ip_origem
@@ -65,7 +65,7 @@ module.exports = async function handler(req, res) {
         if (colaboradores.length === 0) {
           return res.status(404).json({ error: 'Colaborador não cadastrado.' });
         }
-        colabObj = colaboradores[0];
+        colabObj = colaboradores;
         colabId = colabObj.id;
       } else {
         const colaboradores = await sql`
@@ -74,7 +74,7 @@ module.exports = async function handler(req, res) {
           LEFT JOIN empresas e ON e.id = c.empresa_id
           WHERE c.id = ${colabId};
         `;
-        if (colaboradores.length > 0) colabObj = colaboradores[0];
+        if (colaboradores.length > 0) colabObj = colaboradores;
       }
 
       const clientIp = req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '127.0.0.1';
@@ -88,7 +88,7 @@ module.exports = async function handler(req, res) {
       return res.status(201).json({
         message: 'Marcação registrada com sucesso!',
         colaborador: colabObj,
-        marcacao: novaMarcacao[0]
+        marcacao: novaMarcacao
       });
     }
 
