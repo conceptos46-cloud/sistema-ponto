@@ -15,86 +15,68 @@ module.exports = async function handler(req, res) {
 
   try {
     if (req.method === 'GET') {
-      const { cpf } = req.query;
-      if (!cpf) return res.status(400).json({ error: 'CPF é obrigatório.' });
+      const { cpf, colaborador_id } = req.query;
+      if (!cpf && !colaborador_id) return res.status(400).json({ error: 'CPF ou ID é obrigatório.' });
 
-      const cpfLimpo = cpf.replace(/\D/g, '');
-
-      const colaboradores = await sql`
-        SELECT c.id, c.nome, c.cpf, e.razao_social, e.cnpj 
-        FROM colaboradores c
-        LEFT JOIN empresas e ON e.id = c.empresa_id
-        WHERE c.cpf = ${cpfLimpo};
-      `;
-
-      if (colaboradores.length === 0) {
-        return res.status(404).json({ error: 'Colaborador não encontrado com o CPF informado.' });
+      let colaboradores;
+      if (cpf) {
+        const cpfLimpo = cpf.replace(/\D/g, '');
+        colaboradores = await sql`SELECT id, nome, cpf FROM colaboradores WHERE cpf = ${cpfLimpo};`;
+      } else {
+        colaboradores = await sql`SELECT id, nome, cpf FROM colaboradores WHERE id = ${colaborador_id};`;
       }
 
-      const colaborador = colaboradores;
+      if (colaboradores.length === 0) {
+        return res.status(404).json({ error: 'Colaborador não encontrado.' });
+      }
 
-      const marcacoes = await sql`
+      const colab = colaboradores;
+
+      const marcacoesHoje = await sql`
         SELECT id, tipo, data_hora, ip_origem
         FROM marcacoes_ponto
-        WHERE colaborador_id = ${colaborador.id}
-          AND data_hora::date = CURRENT_DATE
-        ORDER BY data_hora DESC;
+        WHERE colaborador_id = ${colab.id} AND data_hora::date = CURRENT_DATE
+        ORDER BY data_hora ASC;
       `;
 
-      return res.status(200).json({ colaborador, marcacoes });
+      const historicoCompleto = await sql`
+        SELECT id, tipo, data_hora, ip_origem
+        FROM marcacoes_ponto
+        WHERE colaborador_id = ${colab.id}
+        ORDER BY data_hora DESC LIMIT 30;
+      `;
+
+      return res.status(200).json({ colaborador: colab, marcacoes: marcacoesHoje, historico: historicoCompleto });
     }
 
     if (req.method === 'POST') {
       const { cpf, tipo, colaborador_id } = req.body || {};
       if ((!cpf && !colaborador_id) || !tipo) {
-        return res.status(400).json({ error: 'CPF/ID e tipo de marcação são obrigatórios.' });
+        return res.status(400).json({ error: 'Identificação do colaborador e tipo de marcação são obrigatórios.' });
       }
 
-      let colabObj = null;
       let colabId = colaborador_id;
-
-      if (cpf) {
+      if (cpf && !colabId) {
         const cpfLimpo = cpf.replace(/\D/g, '');
-        const colaboradores = await sql`
-          SELECT c.id, c.nome, c.cpf, e.razao_social, e.cnpj 
-          FROM colaboradores c
-          LEFT JOIN empresas e ON e.id = c.empresa_id
-          WHERE c.cpf = ${cpfLimpo};
-        `;
-
-        if (colaboradores.length === 0) {
-          return res.status(404).json({ error: 'Colaborador não cadastrado.' });
-        }
-        colabObj = colaboradores;
-        colabId = colabObj.id;
-      } else {
-        const colaboradores = await sql`
-          SELECT c.id, c.nome, c.cpf, e.razao_social, e.cnpj 
-          FROM colaboradores c
-          LEFT JOIN empresas e ON e.id = c.empresa_id
-          WHERE c.id = ${colabId};
-        `;
-        if (colaboradores.length > 0) colabObj = colaboradores;
+        const colabs = await sql`SELECT id FROM colaboradores WHERE cpf = ${cpfLimpo};`;
+        if (colabs.length === 0) return res.status(404).json({ error: 'Colaborador não cadastrado.' });
+        colabId = colabs.id;
       }
 
       const clientIp = req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '127.0.0.1';
 
-      const novaMarcacao = await sql`
+      const nova = await sql`
         INSERT INTO marcacoes_ponto (colaborador_id, tipo, ip_origem)
         VALUES (${colabId}, ${tipo}, ${clientIp})
         RETURNING id, data_hora, tipo, ip_origem;
       `;
 
-      return res.status(201).json({
-        message: 'Marcação registrada com sucesso!',
-        colaborador: colabObj,
-        marcacao: novaMarcacao
-      });
+      return res.status(201).json({ message: 'Marcação registrada com sucesso!', marcacao: nova });
     }
 
     return res.status(405).json({ error: 'Método não permitido.' });
   } catch (error) {
     console.error('Erro na API de ponto:', error);
-    return res.status(500).json({ error: 'Erro interno ao processar o ponto: ' + error.message });
+    return res.status(500).json({ error: 'Erro no ponto: ' + error.message });
   }
 };

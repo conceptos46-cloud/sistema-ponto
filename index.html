@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sistema de Ponto Eletrônico & Gestão de RH</title>
+  <title>Sistema Revolucionário de Ponto Eletrônico & RH Digital</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     @media print {
       .no-print { display: none !important; }
       body { background: white !important; color: black !important; }
       .print-area { border: none !important; box-shadow: none !important; color: black !important; background: white !important; }
-      .folha-ponto { font-size: 11px; }
+      .ficha-a4 { font-size: 11px; font-family: sans-serif; line-height: 1.4; color: black !important; }
     }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between font-sans">
 
-  <!-- TOPBAR COM LOGO DA EMPRESA -->
+  <!-- TOPBAR -->
   <header class="bg-slate-900 border-b border-slate-800 px-6 py-4 flex items-center justify-between no-print">
     <div class="flex items-center gap-4">
       <div id="container-logo-topo" class="w-12 h-12 bg-slate-800 rounded-xl flex items-center justify-center border border-slate-700 overflow-hidden">
@@ -25,7 +25,7 @@
       </div>
       <div>
         <h1 id="nome-empresa-topo" class="font-bold text-lg text-slate-100">Minha Empresa Ltda</h1>
-        <p class="text-xs text-slate-400">Sistema Homologado de Ponto Digital REP-P</p>
+        <p class="text-xs text-slate-400">Sistema Homologado REP-P / MTE Portaria 671</p>
       </div>
     </div>
     <div class="text-right flex items-center gap-4">
@@ -39,15 +39,15 @@
     </div>
   </header>
 
-  <!-- CONTEÚDO PRINCIPAL -->
+  <!-- PRINCIPAL -->
   <main class="max-w-6xl w-full mx-auto p-4 md:p-8 flex-1">
 
     <!-- 1. LOGIN UNIFICADO -->
     <div id="tela-login" class="max-w-md mx-auto my-12 bg-slate-900/90 rounded-3xl p-8 border border-slate-800 shadow-2xl backdrop-blur no-print">
       <div class="text-center mb-8">
         <div class="w-16 h-16 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl mx-auto flex items-center justify-center text-3xl mb-3">⏱️</div>
-        <h2 class="text-2xl font-bold text-slate-100">Acesso ao Sistema</h2>
-        <p class="text-xs text-slate-400 mt-1">Digite seu Usuário/CPF e a Senha de Acesso</p>
+        <h2 class="text-2xl font-bold text-slate-100">Acesso ao Ponto & RH</h2>
+        <p class="text-xs text-slate-400 mt-1">Digite seu Usuário/CPF e sua Senha</p>
       </div>
 
       <form onsubmit="fazerLoginUnificado(event)" class="space-y-4">
@@ -65,28 +65,28 @@
           Entrar no Sistema
         </button>
       </form>
-
       <div id="msg-login" class="hidden mt-4 p-3 rounded-xl border text-xs text-center"></div>
     </div>
 
 
-    <!-- 2. PAINEL DO FUNCIONÁRIO -->
+    <!-- 2. PAINEL DO COLABORADOR -->
     <div id="painel-funcionario" class="hidden space-y-6 no-print">
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-wrap justify-between items-center gap-4">
         <div>
           <h2 class="text-xl font-bold text-emerald-400" id="func-nome">--</h2>
           <p class="text-xs text-slate-400" id="func-info">--</p>
         </div>
-        <div class="flex gap-2">
-          <button onclick="mudarAbaFunc('ponto')" id="tabf-ponto" class="px-4 py-2 bg-emerald-600 text-white text-xs font-bold rounded-xl">⏱️ Batida de Ponto</button>
-          <button onclick="mudarAbaFunc('atestado')" id="tabf-atestado" class="px-4 py-2 bg-slate-800 text-slate-300 text-xs font-bold rounded-xl hover:bg-slate-700">🏥 Atestado Médico</button>
-          <button onclick="mudarAbaFunc('holerites')" id="tabf-holerites" class="px-4 py-2 bg-slate-800 text-slate-300 text-xs font-bold rounded-xl hover:bg-slate-700">💵 Holerites</button>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="mudarAbaFunc('ponto')" id="tabf-ponto" class="px-3 py-2 bg-emerald-600 text-white text-xs font-bold rounded-xl">⏱️ Batidas de Ponto</button>
+          <button onclick="mudarAbaFunc('atestado')" id="tabf-atestado" class="px-3 py-2 bg-slate-800 text-slate-300 text-xs font-bold rounded-xl hover:bg-slate-700">🏥 Enviar Atestado</button>
+          <button onclick="mudarAbaFunc('docs')" id="tabf-docs" class="px-3 py-2 bg-slate-800 text-slate-300 text-xs font-bold rounded-xl hover:bg-slate-700">📂 Meus Documentos</button>
+          <button onclick="mudarAbaFunc('holerites')" id="tabf-holerites" class="px-3 py-2 bg-slate-800 text-slate-300 text-xs font-bold rounded-xl hover:bg-slate-700">💵 Holerites</button>
         </div>
       </div>
 
-      <!-- BATER PONTO -->
+      <!-- BATIDA DE PONTO E HISTÓRICO -->
       <div id="sec-func-ponto" class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
-        <h3 class="text-sm font-bold text-slate-300 mb-4">Registrar Marcação de Hoje</h3>
+        <h3 class="text-sm font-bold text-slate-300 mb-4">Registrar Marcação de Ponto</h3>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
           <button onclick="baterPonto('ENTRADA')" class="bg-emerald-600 hover:bg-emerald-500 p-4 rounded-xl font-bold text-xs text-center transition">🟢 ENTRADA</button>
           <button onclick="baterPonto('SAIDA_ALMOCO')" class="bg-amber-600 hover:bg-amber-500 p-4 rounded-xl font-bold text-xs text-center transition">🟡 SAÍDA ALMOÇO</button>
@@ -94,13 +94,17 @@
           <button onclick="baterPonto('SAIDA')" class="bg-rose-600 hover:bg-rose-500 p-4 rounded-xl font-bold text-xs text-center transition">🔴 SAÍDA</button>
         </div>
         <div id="msg-ponto-func" class="hidden mb-6 p-4 rounded-xl border text-xs"></div>
-        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Marcações do Dia</h4>
-        <div id="lista-ponto-hoje" class="space-y-2 text-xs"></div>
+
+        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Batidas Registradas Hoje</h4>
+        <div id="lista-ponto-hoje" class="space-y-2 text-xs mb-6"></div>
+
+        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Histórico Recente de Marcações</h4>
+        <div id="lista-ponto-historico" class="space-y-2 text-xs max-h-60 overflow-y-auto"></div>
       </div>
 
-      <!-- ATESTADO -->
+      <!-- ENVIAR ATESTADO -->
       <div id="sec-func-atestado" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6">
-        <h3 class="text-sm font-bold text-slate-300 mb-4">Enviar Atestado Médico (Foto/PDF)</h3>
+        <h3 class="text-sm font-bold text-slate-300 mb-4">Enviar Atestado Médico</h3>
         <form onsubmit="enviarAtestado(event)" class="max-w-lg space-y-4">
           <div class="grid grid-cols-2 gap-3">
             <div>
@@ -113,17 +117,24 @@
             </div>
           </div>
           <div>
-            <label class="block text-xs text-slate-300 mb-1">Motivo:</label>
-            <input type="text" id="atest-motivo" placeholder="Consulta médica / Atestado" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
+            <label class="block text-xs text-slate-300 mb-1">Motivo / CID:</label>
+            <input type="text" id="atest-motivo" placeholder="Atestado médico de 2 dias" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
           </div>
           <div>
-            <label class="block text-xs text-slate-300 mb-1">Arquivo (Foto ou PDF):</label>
+            <label class="block text-xs text-slate-300 mb-1">Anexo (Foto ou PDF):</label>
             <input type="file" id="atest-arquivo" accept="image/*,application/pdf" capture="environment" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2 text-xs text-slate-400">
           </div>
           <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 font-bold px-5 py-2.5 rounded-xl text-xs">Enviar Atestado</button>
         </form>
         <div id="msg-atest-func" class="hidden mt-4 p-3 rounded-xl border text-xs"></div>
         <div id="lista-atestados-func" class="mt-6 space-y-2 text-xs"></div>
+      </div>
+
+      <!-- MEUS DOCUMENTOS & CONTRATOS -->
+      <div id="sec-func-docs" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6">
+        <h3 class="text-sm font-bold text-slate-300 mb-4">Meus Documentos Pessoais & Contratos</h3>
+        <p class="text-xs text-slate-400 mb-4">Aqui você pode visualizar seus documentos arquivados no RH (Contrato de Trabalho, RG, CPF, etc.):</p>
+        <div id="lista-docs-func" class="space-y-3 text-xs"></div>
       </div>
 
       <!-- HOLERITES -->
@@ -137,17 +148,117 @@
     <!-- 3. PAINEL DO ADMINISTRADOR / RH -->
     <div id="painel-admin" class="hidden space-y-6">
 
-      <!-- Menu ADM -->
+      <!-- MENU ADM -->
       <div class="flex gap-2 border-b border-slate-800 pb-4 overflow-x-auto no-print">
-        <button onclick="mudarAbaAdmin('folha')" id="abam-folha" class="px-4 py-2 bg-blue-600 text-white font-bold text-xs rounded-xl">📑 Gerar Folha de Ponto</button>
-        <button onclick="mudarAbaAdmin('empresa')" id="abam-empresa" class="px-4 py-2 bg-slate-800 text-slate-300 font-bold text-xs rounded-xl hover:bg-slate-700">🏢 Empresa & Logo</button>
-        <button onclick="mudarAbaAdmin('colabs')" id="abam-colabs" class="px-4 py-2 bg-slate-800 text-slate-300 font-bold text-xs rounded-xl hover:bg-slate-700">👥 Colaboradores</button>
-        <button onclick="mudarAbaAdmin('atestados')" id="abam-atestados" class="px-4 py-2 bg-slate-800 text-slate-300 font-bold text-xs rounded-xl hover:bg-slate-700">🏥 Atestados</button>
-        <button onclick="mudarAbaAdmin('holerites')" id="abam-holerites" class="px-4 py-2 bg-slate-800 text-slate-300 font-bold text-xs rounded-xl hover:bg-slate-700">💵 Holerites</button>
+        <button onclick="mudarAbaAdmin('colabs')" id="abam-colabs" class="px-3 py-2 bg-blue-600 text-white font-bold text-xs rounded-xl">👥 Colaboradores</button>
+        <button onclick="mudarAbaAdmin('ficha')" id="abam-ficha" class="px-3 py-2 bg-slate-800 text-slate-300 font-bold text-xs rounded-xl hover:bg-slate-700">📜 Ficha de Registro</button>
+        <button onclick="mudarAbaAdmin('ponto')" id="abam-ponto" class="px-3 py-2 bg-slate-800 text-slate-300 font-bold text-xs rounded-xl hover:bg-slate-700">📑 Folha de Ponto</button>
+        <button onclick="mudarAbaAdmin('epi')" id="abam-epi" class="px-3 py-2 bg-slate-800 text-slate-300 font-bold text-xs rounded-xl hover:bg-slate-700">🛟 Ficha de EPI (NR-6)</button>
+        <button onclick="mudarAbaAdmin('ged')" id="abam-ged" class="px-3 py-2 bg-slate-800 text-slate-300 font-bold text-xs rounded-xl hover:bg-slate-700">📁 Central de Documentos</button>
+        <button onclick="mudarAbaAdmin('empresa')" id="abam-empresa" class="px-3 py-2 bg-slate-800 text-slate-300 font-bold text-xs rounded-xl hover:bg-slate-700">🏢 Empresa & Logo</button>
+        <button onclick="mudarAbaAdmin('atestados')" id="abam-atestados" class="px-3 py-2 bg-slate-800 text-slate-300 font-bold text-xs rounded-xl hover:bg-slate-700">🏥 Atestados</button>
+        <button onclick="mudarAbaAdmin('holerites')" id="abam-holerites" class="px-3 py-2 bg-slate-800 text-slate-300 font-bold text-xs rounded-xl hover:bg-slate-700">💵 Holerites</button>
       </div>
 
-      <!-- ABA: GERAR FOLHA DE PONTO -->
-      <div id="sec-adm-folha" class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+      <!-- ABA: COLABORADORES (CADASTRO COMPLETO DE FICHA) -->
+      <div id="sec-adm-colabs" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 no-print">
+        <h3 class="text-sm font-bold text-slate-200 mb-4">Cadastro Completo de Colaborador</h3>
+        <form onsubmit="cadastrarColaboradorCompleto(event)" class="space-y-4 mb-8">
+          <input type="hidden" id="cad-id">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Nome Completo:*</label>
+              <input type="text" id="cad-nome" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">CPF:*</label>
+              <input type="text" id="cad-cpf" placeholder="000.000.000-00" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs font-mono">
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">RG:</label>
+              <input type="text" id="cad-rg" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">PIS / CTPS:</label>
+              <input type="text" id="cad-pis" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Data Nascimento:</label>
+              <input type="date" id="cad-nasc" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Estado Civil:</label>
+              <select id="cad-civil" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
+                <option value="SOLTEIRO(A)">SOLTEIRO(A)</option>
+                <option value="CASADO(A)">CASADO(A)</option>
+                <option value="DIVORCIADO(A)">DIVORCIADO(A)</option>
+                <option value="UNIÃO ESTÁVEL">UNIÃO ESTÁVEL</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Data Admissão:</label>
+              <input type="date" id="cad-admissao" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <div class="md:col-span-2">
+              <label class="block text-xs text-slate-300 mb-1">Endereço Completo:</label>
+              <input type="text" id="cad-endereco" placeholder="Rua, número, bairro" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Cidade / UF:</label>
+              <input type="text" id="cad-cidade" placeholder="São Paulo/SP" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">CEP:</label>
+              <input type="text" id="cad-cep" placeholder="00000-000" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs font-mono">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Cargo:</label>
+              <input type="text" id="cad-cargo" placeholder="Analista de RH" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Salário R$:</label>
+              <input type="number" step="0.01" id="cad-salario" placeholder="3000.00" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Senha de Acesso:</label>
+              <input type="text" id="cad-senha" value="123456" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs font-mono">
+            </div>
+          </div>
+
+          <button type="submit" class="bg-blue-600 hover:bg-blue-500 font-bold px-6 py-2.5 rounded-xl text-xs">Salvar Colaborador</button>
+        </form>
+        <div id="msg-cad-colab" class="hidden mb-6 p-3 rounded-xl border text-xs"></div>
+        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Colaboradores Cadastrados</h4>
+        <div id="lista-colabs-adm" class="space-y-2 text-xs"></div>
+      </div>
+
+      <!-- ABA: FICHA DE REGISTRO DE EMPREGADO (OFICIAL MTE / eSocial) -->
+      <div id="sec-adm-ficha" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6">
+        <div class="flex flex-wrap gap-3 mb-6 no-print">
+          <select id="ficha-colab-select" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs min-w-[200px]"></select>
+          <button onclick="carregarFichaRegistroOficial()" class="bg-blue-600 hover:bg-blue-500 font-bold px-4 py-2 rounded-xl text-xs">
+            Gerar Ficha de Registro
+          </button>
+          <button onclick="window.print()" class="bg-emerald-600 hover:bg-emerald-500 font-bold px-4 py-2 rounded-xl text-xs">
+            🖨️ Imprimir / Salvar PDF
+          </button>
+        </div>
+        <div id="relatorio-ficha-registro" class="print-area text-slate-200">
+          <div class="text-slate-500 italic text-center py-8 no-print">Selecione o colaborador para gerar a Ficha Oficial de Registro de Empregado.</div>
+        </div>
+      </div>
+
+      <!-- ABA: FOLHA DE PONTO REP-P -->
+      <div id="sec-adm-ponto" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6">
         <div class="flex flex-wrap gap-3 mb-6 no-print">
           <select id="folha-colab-select" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs min-w-[200px]"></select>
           <button onclick="carregarFolhaPontoCompleta()" class="bg-blue-600 hover:bg-blue-500 font-bold px-4 py-2 rounded-xl text-xs">
@@ -157,15 +268,90 @@
             🖨️ Imprimir / Salvar PDF
           </button>
         </div>
-
         <div id="relatorio-folha-ponto" class="print-area text-slate-200">
           <div class="text-slate-500 italic text-center py-8 no-print">Selecione o colaborador e clique em 'Gerar Folha de Ponto'.</div>
         </div>
       </div>
 
+      <!-- ABA: FICHA DE ENTREGA DE EPI (NR-6) -->
+      <div id="sec-adm-epi" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6">
+        <div class="max-w-lg space-y-4 mb-8 no-print">
+          <h3 class="text-sm font-bold text-slate-200 mb-2">Registrar Entrega de EPI (NR-6)</h3>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Colaborador:</label>
+            <select id="epi-colab-select" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs"></select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Nome do EPI:</label>
+              <input type="text" id="epi-nome" placeholder="Óculos de Proteção / Capacete" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Nº do CA (Certificado):</label>
+              <input type="text" id="epi-ca" placeholder="12345" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Quantidade:</label>
+              <input type="number" id="epi-qtd" value="1" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Data da Entrega:</label>
+              <input type="date" id="epi-data" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
+            </div>
+          </div>
+          <button onclick="registrarEPI(event)" class="bg-blue-600 hover:bg-blue-500 font-bold px-5 py-2.5 rounded-xl text-xs">
+            Lançar EPI na Ficha
+          </button>
+        </div>
+
+        <div class="flex gap-3 mb-6 no-print">
+          <button onclick="carregarFichaEPIOficial()" class="bg-emerald-600 hover:bg-emerald-500 font-bold px-4 py-2 rounded-xl text-xs">
+            Gerar Ficha de EPI Completa
+          </button>
+          <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-500 font-bold px-4 py-2 rounded-xl text-xs">
+            🖨️ Imprimir Ficha de EPI
+          </button>
+        </div>
+
+        <div id="relatorio-ficha-epi" class="print-area text-slate-200">
+          <div class="text-slate-500 italic text-center py-8 no-print">Selecione o colaborador e gere a Ficha de EPI.</div>
+        </div>
+      </div>
+
+      <!-- ABA: CENTRAL DE DOCUMENTOS (GED / CONTRATOS) -->
+      <div id="sec-adm-ged" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 no-print">
+        <h3 class="text-sm font-bold text-slate-200 mb-4">Central de Documentos & Contratos de Trabalho</h3>
+        <form onsubmit="enviarDocumentoGED(event)" class="max-w-lg space-y-4 mb-8">
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Colaborador:</label>
+            <select id="ged-colab-select" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Tipo de Documento:</label>
+            <select id="ged-tipo" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
+              <option value="Contrato de Trabalho">Contrato de Trabalho</option>
+              <option value="RG / CPF">RG / CPF</option>
+              <option value="Comprovante de Residência">Comprovante de Residência</option>
+              <option value="Carteira de Trabalho (CTPS)">Carteira de Trabalho (CTPS)</option>
+              <option value="Diploma / Certificado">Diploma / Certificado</option>
+              <option value="Outros Documentos">Outros Documentos</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Arquivo (PDF ou Foto):</label>
+            <input type="file" id="ged-file" accept="application/pdf,image/*" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2 text-xs text-slate-400">
+          </div>
+          <button type="submit" class="bg-blue-600 hover:bg-blue-500 font-bold px-5 py-2.5 rounded-xl text-xs">
+            Upload para a Pasta do Funcionario
+          </button>
+        </form>
+      </div>
+
       <!-- ABA: EMPRESA E LOGO -->
       <div id="sec-adm-empresa" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 no-print">
-        <h3 class="text-sm font-bold text-slate-200 mb-4">Configurações da Empresa & Logo</h3>
+        <h3 class="text-sm font-bold text-slate-200 mb-4">Dados da Empresa & Logo</h3>
         <form onsubmit="salvarEmpresa(event)" class="max-w-lg space-y-4">
           <div>
             <label class="block text-xs text-slate-300 mb-1">Razão Social:</label>
@@ -176,6 +362,10 @@
             <input type="text" id="emp-cnpj" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs font-mono">
           </div>
           <div>
+            <label class="block text-xs text-slate-300 mb-1">Endereço da Empresa:</label>
+            <input type="text" id="emp-endereco" placeholder="Rua, Número, Bairro" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
+          </div>
+          <div>
             <label class="block text-xs text-slate-300 mb-1">Logo da Empresa (PNG, JPG):</label>
             <input type="file" id="emp-logo-file" accept="image/*" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2 text-xs text-slate-400">
           </div>
@@ -184,37 +374,9 @@
         <div id="msg-empresa" class="hidden mt-4 p-3 rounded-xl border text-xs"></div>
       </div>
 
-      <!-- ABA: COLABORADORES -->
-      <div id="sec-adm-colabs" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 no-print">
-        <h3 class="text-sm font-bold text-slate-200 mb-4">Cadastrar Novo Colaborador</h3>
-        <form onsubmit="cadastrarColaborador(event)" class="max-w-lg space-y-4 mb-8">
-          <div>
-            <label class="block text-xs text-slate-300 mb-1">Nome Completo:</label>
-            <input type="text" id="cad-nome" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs text-slate-300 mb-1">CPF:</label>
-              <input type="text" id="cad-cpf" placeholder="000.000.000-00" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs font-mono">
-            </div>
-            <div>
-              <label class="block text-xs text-slate-300 mb-1">Senha Inicial:</label>
-              <input type="text" id="cad-senha" value="123456" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs font-mono">
-            </div>
-          </div>
-          <div>
-            <label class="block text-xs text-slate-300 mb-1">Cargo:</label>
-            <input type="text" id="cad-cargo" placeholder="Analista de RH" required class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs">
-          </div>
-          <button type="submit" class="bg-blue-600 hover:bg-blue-500 font-bold px-5 py-2.5 rounded-xl text-xs">Salvar Colaborador</button>
-        </form>
-        <div id="msg-cad-colab" class="hidden mb-6 p-3 rounded-xl border text-xs"></div>
-        <div id="lista-colabs-adm" class="space-y-2 text-xs"></div>
-      </div>
-
       <!-- ABA: ATESTADOS -->
       <div id="sec-adm-atestados" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 no-print">
-        <h3 class="text-sm font-bold text-slate-200 mb-4">Central de Atestados Médicos</h3>
+        <h3 class="text-sm font-bold text-slate-200 mb-4">Atestados Médicos Recebidos</h3>
         <div id="lista-atestados-adm" class="space-y-3 text-xs"></div>
       </div>
 
@@ -274,6 +436,7 @@
           if (document.getElementById('emp-razao')) {
             document.getElementById('emp-razao').value = data.empresa.razao_social || '';
             document.getElementById('emp-cnpj').value = data.empresa.cnpj || '';
+            document.getElementById('emp-endereco').value = data.empresa.endereco || '';
           }
         }
       } catch (e) {}
@@ -314,6 +477,7 @@
           document.getElementById('func-info').innerText = `CPF: ${data.user.cpf} | ${data.user.cargo || 'Colaborador'}`;
           carregarPontoFuncionario();
           carregarAtestadosFuncionario();
+          carregarDocumentosFuncionario();
           carregarHoleritesFuncionario();
         } else {
           document.getElementById('painel-admin').classList.remove('hidden');
@@ -322,17 +486,15 @@
         }
       } catch (err) {
         msg.className = 'mt-4 p-3 rounded-xl border text-xs text-center bg-rose-950 border-rose-800 text-rose-200';
-        msg.innerText = 'Erro ao conectar ao servidor.';
+        msg.innerText = 'Erro de conexão com o servidor.';
       }
     }
 
-    function deslogar() {
-      location.reload();
-    }
+    function deslogar() { location.reload(); }
 
     // FUNCIONÁRIO
     function mudarAbaFunc(aba) {
-      ['ponto', 'atested', 'holerites'].forEach(a => {
+      ['ponto', 'atestado', 'docs', 'holerites'].forEach(a => {
         const el = document.getElementById(`sec-func-${a}`);
         if (el) el.classList.toggle('hidden', a !== aba);
       });
@@ -342,7 +504,7 @@
       const res = await fetch('/api/ponto', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cpf: usuarioLogado.user.cpf, tipo })
+        body: JSON.stringify({ colaborador_id: usuarioLogado.user.id, tipo })
       });
       const data = await res.json();
       const msg = document.getElementById('msg-ponto-func');
@@ -353,19 +515,27 @@
     }
 
     async function carregarPontoFuncionario() {
-      const res = await fetch(`/api/ponto?cpf=${usuarioLogado.user.cpf}`);
+      const res = await fetch(`/api/ponto?colaborador_id=${usuarioLogado.user.id}`);
       const data = await res.json();
+
       document.getElementById('lista-ponto-hoje').innerHTML = (data.marcacoes || []).map(m => `
         <div class="flex justify-between p-3 bg-slate-950 rounded-xl border border-slate-800">
           <span class="font-bold text-slate-200">${m.tipo}</span>
           <span class="font-mono text-emerald-400 font-semibold">${new Date(m.data_hora).toLocaleTimeString('pt-BR')}</span>
         </div>
-      `).join('') || '<div class="text-slate-500 italic">Sem marcações hoje.</div>';
+      `).join('') || '<div class="text-slate-500 italic">Nenhuma marcação realizada hoje.</div>';
+
+      document.getElementById('lista-ponto-historico').innerHTML = (data.historico || []).map(m => `
+        <div class="flex justify-between p-2.5 bg-slate-950/60 rounded-xl border border-slate-800/60 text-xs">
+          <span class="text-slate-300 font-bold">${m.tipo}</span>
+          <span class="font-mono text-slate-400">${new Date(m.data_hora).toLocaleString('pt-BR')}</span>
+        </div>
+      `).join('');
     }
 
     async function enviarAtestado(e) {
       e.preventDefault();
-      const file = document.getElementById('atest-arquivo').files[0];
+      const file = document.getElementById('atest-arquivo').files;
       const reader = new FileReader();
       reader.onload = async function() {
         await fetch('/api/app', {
@@ -381,6 +551,9 @@
             nome_arquivo: file.name
           })
         });
+        document.getElementById('msg-atest-func').className = 'mt-4 p-3 rounded-xl border text-xs bg-emerald-950 text-emerald-200';
+        document.getElementById('msg-atest-func').innerText = '✅ Atestado enviado para a equipe de RH!';
+        document.getElementById('msg-atest-func').classList.remove('hidden');
         carregarAtestadosFuncionario();
       };
       if (file) reader.readAsDataURL(file);
@@ -391,10 +564,21 @@
       const data = await res.json();
       document.getElementById('lista-atestados-func').innerHTML = (data.atestados || []).filter(a => a.colaborador_id === usuarioLogado.user.id).map(a => `
         <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 flex justify-between items-center">
-          <div><b class="text-slate-200">${a.motivo}</b></div>
+          <div><b class="text-slate-200">${a.motivo}</b> (${a.data_inicio} até ${a.data_fim})</div>
           <span class="px-2 py-0.5 rounded text-[10px] font-bold ${a.status === 'APROVADO' ? 'bg-emerald-950 text-emerald-300' : 'bg-amber-950 text-amber-300'}">${a.status}</span>
         </div>
       `).join('');
+    }
+
+    async function carregarDocumentosFuncionario() {
+      const res = await fetch(`/api/app?action=listar_documentos&colaborador_id=${usuarioLogado.user.id}`);
+      const data = await res.json();
+      document.getElementById('lista-docs-func').innerHTML = (data.documentos || []).map(d => `
+        <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 flex justify-between items-center">
+          <div><b class="text-emerald-400">${d.tipo_documento}</b>: ${d.nome_arquivo}</div>
+          <a href="${d.arquivo_base64}" download="${d.nome_arquivo}" class="px-3 py-1 bg-blue-600 font-bold rounded text-xs">Visualizar / Download</a>
+        </div>
+      `).join('') || '<div class="text-slate-500 italic">Nenhum documento anexado ainda.</div>';
     }
 
     async function carregarHoleritesFuncionario() {
@@ -410,41 +594,9 @@
 
     // ADM
     function mudarAbaAdmin(aba) {
-      ['folha', 'empresa', 'colabs', 'atestados', 'holerites'].forEach(a => {
+      ['colabs', 'ficha', 'ponto', 'epi', 'ged', 'empresa', 'atestados', 'holerites'].forEach(a => {
         document.getElementById(`sec-adm-${a}`).classList.toggle('hidden', a !== aba);
       });
-    }
-
-    async function salvarEmpresa(e) {
-      e.preventDefault();
-      const file = document.getElementById('emp-logo-file').files[0];
-      const salvar = async (logoBase64 = null) => {
-        const payload = {
-          action: 'salvar_empresa',
-          razao_social: document.getElementById('emp-razao').value,
-          cnpj: document.getElementById('emp-cnpj').value,
-          logo_base64: logoBase64
-        };
-        const res = await fetch('/api/app', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        const msg = document.getElementById('msg-empresa');
-        msg.className = 'mt-4 p-3 rounded-xl border text-xs bg-emerald-950 text-emerald-200';
-        msg.innerText = '✅ ' + data.message;
-        msg.classList.remove('hidden');
-        carregarEmpresaTopo();
-      };
-
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = () => salvar(reader.result);
-        reader.readAsDataURL(file);
-      } else {
-        salvar();
-      }
     }
 
     async function carregarColaboradoresSelect() {
@@ -452,28 +604,57 @@
       const data = await res.json();
       const colabs = data.colaboradores || [];
       const opts = colabs.map(c => `<option value="${c.id}">${c.nome} (CPF: ${c.cpf})</option>`).join('');
-      document.getElementById('folha-colab-select').innerHTML = opts;
-      document.getElementById('holerite-colab-select').innerHTML = opts;
+
+      ['folha-colab-select', 'ficha-colab-select', 'epi-colab-select', 'ged-colab-select', 'holerite-colab-select'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = opts;
+      });
+
       document.getElementById('lista-colabs-adm').innerHTML = colabs.map(c => `
-        <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 flex justify-between">
-          <div><b>${c.nome}</b> (${c.cargo})</div>
-          <div class="font-mono text-emerald-400">CPF: ${c.cpf}</div>
+        <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 flex justify-between items-center">
+          <div><b>${c.nome}</b> (${c.cargo || 'Colaborador'}) - CPF: ${c.cpf}</div>
+          <button onclick='editarColaborador(${JSON.stringify(c)})' class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-xs font-bold rounded">Editar Dados</button>
         </div>
       `).join('');
     }
 
-    async function cadastrarColaborador(e) {
+    function editarColaborador(c) {
+      document.getElementById('cad-id').value = c.id;
+      document.getElementById('cad-nome').value = c.nome;
+      document.getElementById('cad-cpf').value = c.cpf;
+      document.getElementById('cad-rg').value = c.rg || '';
+      document.getElementById('cad-pis').value = c.pis_ctps || '';
+      document.getElementById('cad-cargo').value = c.cargo || '';
+      document.getElementById('cad-salario').value = c.salario || '';
+      document.getElementById('cad-endereco').value = c.endereco || '';
+      document.getElementById('cad-cidade').value = c.cidade || '';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function cadastrarColaboradorCompleto(e) {
       e.preventDefault();
+      const payload = {
+        action: 'cadastrar_colaborador',
+        id: document.getElementById('cad-id').value,
+        nome: document.getElementById('cad-nome').value,
+        cpf: document.getElementById('cad-cpf').value,
+        rg: document.getElementById('cad-rg').value,
+        pis_ctps: document.getElementById('cad-pis').value,
+        data_nascimento: document.getElementById('cad-nasc').value,
+        estado_civil: document.getElementById('cad-civil').value,
+        data_admissao: document.getElementById('cad-admissao').value,
+        endereco: document.getElementById('cad-endereco').value,
+        cidade: document.getElementById('cad-cidade').value,
+        cep: document.getElementById('cad-cep').value,
+        cargo: document.getElementById('cad-cargo').value,
+        salario: document.getElementById('cad-salario').value,
+        senha: document.getElementById('cad-senha').value
+      };
+
       const res = await fetch('/api/app', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'cadastrar_colaborador',
-          nome: document.getElementById('cad-nome').value,
-          cpf: document.getElementById('cad-cpf').value,
-          cargo: document.getElementById('cad-cargo').value,
-          senha: document.getElementById('cad-senha').value
-        })
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
       const msg = document.getElementById('msg-cad-colab');
@@ -483,43 +664,158 @@
       carregarColaboradoresSelect();
     }
 
+    async function carregarFichaRegistroOficial() {
+      const colabId = document.getElementById('ficha-colab-select').value;
+      const res = await fetch(`/api/app?action=gerar_ficha_registro&colaborador_id=${colabId}`);
+      const data = await res.json();
+      const c = data.colaborador;
+
+      document.getElementById('relatorio-ficha-registro').innerHTML = `
+        <div class="p-8 bg-white text-black rounded-2xl shadow-xl ficha-a4 border border-slate-300">
+          <div class="flex justify-between items-center border-b-2 border-black pb-4 mb-4">
+            <div>
+              <h2 class="font-bold text-xl uppercase">${c.razao_social}</h2>
+              <p class="text-xs">CNPJ: ${c.cnpj} | ${c.emp_endereco || ''}</p>
+            </div>
+            <div class="text-right">
+              <span class="text-xs font-bold border border-black px-2 py-1">FICHA DE REGISTRO DE EMPREGADO</span>
+            </div>
+          </div>
+
+          <h3 class="font-bold text-sm bg-slate-200 px-2 py-1 border border-black mb-2">1. DADOS PESSOAIS DO TRABALHADOR</h3>
+          <div class="grid grid-cols-2 gap-2 mb-4">
+            <div><b>Nome Completo:</b> ${c.nome}</div>
+            <div><b>CPF:</b> ${c.cpf}</div>
+            <div><b>RG:</b> ${c.rg || 'Não informado'}</div>
+            <div><b>PIS / CTPS:</b> ${c.pis_ctps || 'Não informado'}</div>
+            <div><b>Data Nasc:</b> ${c.data_nascimento || '--'}</div>
+            <div><b>Estado Civil:</b> ${c.estado_civil || 'SOLTEIRO(A)'}</div>
+            <div><b>Endereço:</b> ${c.endereco || '--'}</div>
+            <div><b>Cidade/UF/CEP:</b> ${c.cidade || ''} - CEP: ${c.cep || ''}</div>
+          </div>
+
+          <h3 class="font-bold text-sm bg-slate-200 px-2 py-1 border border-black mb-2">2. DADOS CONTRATUAIS DE TRABALHO</h3>
+          <div class="grid grid-cols-2 gap-2 mb-6">
+            <div><b>Cargo / Função:</b> ${c.cargo || 'Colaborador'}</div>
+            <div><b>Salário Inicial:</b> R$ ${c.salario || '0.00'}</div>
+            <div><b>Data de Admissão:</b> ${c.data_admissao || '--'}</div>
+            <div><b>Status do Contrato:</b> ATIVO</div>
+          </div>
+
+          <div class="mt-12 pt-4 border-t border-black text-center grid grid-cols-2 gap-8">
+            <div>Assinatura do Empregador</div>
+            <div>Assinatura do Trabalhador</div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function registrarEPI(e) {
+      e.preventDefault();
+      await fetch('/api/app', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'registrar_epi',
+          colaborador_id: document.getElementById('epi-colab-select').value,
+          nome_epi: document.getElementById('epi-nome').value,
+          numero_ca: document.getElementById('epi-ca').value,
+          quantidade: document.getElementById('epi-qtd').value,
+          data_entrega: document.getElementById('epi-data').value
+        })
+      });
+      alert('EPI registrado com sucesso!');
+      carregarFichaEPIOficial();
+    }
+
+    async function carregarFichaEPIOficial() {
+      const colabId = document.getElementById('epi-colab-select').value;
+      const res = await fetch(`/api/app?action=gerar_folha_ponto&colaborador_id=${colabId}`);
+      const data = await res.json();
+      const c = data.colaborador;
+
+      document.getElementById('relatorio-ficha-epi').innerHTML = `
+        <div class="p-8 bg-white text-black rounded-2xl shadow-xl ficha-a4 border border-slate-300">
+          <div class="border-b-2 border-black pb-3 mb-4">
+            <h2 class="font-bold text-lg uppercase">${c.razao_social}</h2>
+            <p class="text-xs">FICHA DE CONTROLE E ENTREGA DE EPI (NR-6 / MTE)</p>
+          </div>
+          <div class="mb-4">
+            <b>Colaborador:</b> ${c.nome} | <b>CPF:</b> ${c.cpf} | <b>Cargo:</b> ${c.cargo}
+          </div>
+
+          <table class="w-full border-collapse border border-black text-xs mb-6">
+            <thead>
+              <tr class="bg-slate-200 border-b border-black">
+                <th class="border border-black p-1">Data</th>
+                <th class="border border-black p-1">Equipamento (EPI)</th>
+                <th class="border border-black p-1">Nº CA</th>
+                <th class="border border-black p-1">Qtd</th>
+                <th class="border border-black p-1">Assinatura do Recebedor</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${(data.epis || []).map(e => `
+                <tr>
+                  <td class="border border-black p-1">${e.data_entrega}</td>
+                  <td class="border border-black p-1">${e.nome_epi}</td>
+                  <td class="border border-black p-1 font-mono">${e.numero_ca}</td>
+                  <td class="border border-black p-1 text-center">${e.quantidade}</td>
+                  <td class="border border-black p-1">______________________</td>
+                </tr>
+              `).join('') || '<tr><td colspan="5" class="p-4 text-center">Nenhum EPI entregue até o momento.</td></tr>'}
+            </tbody>
+          </table>
+
+          <p class="text-[10px] italic">Declaro ter recebido os EPIs acima descritos e me comprometo a utilizá-los estritamente na execução do meu trabalho.</p>
+        </div>
+      `;
+    }
+
+    async function enviarDocumentoGED(e) {
+      e.preventDefault();
+      const file = document.getElementById('ged-file').files;
+      const reader = new FileReader();
+      reader.onload = async function() {
+        await fetch('/api/app', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'enviar_documento',
+            colaborador_id: document.getElementById('ged-colab-select').value,
+            tipo_documento: document.getElementById('ged-tipo').value,
+            nome_arquivo: file.name,
+            arquivo_base64: reader.result
+          })
+        });
+        alert('Documento enviado com sucesso para a pasta do colaborador!');
+      };
+      if (file) reader.readAsDataURL(file);
+    }
+
     async function carregarFolhaPontoCompleta() {
       const colabId = document.getElementById('folha-colab-select').value;
       const res = await fetch(`/api/app?action=gerar_folha_ponto&colaborador_id=${colabId}`);
       const data = await res.json();
-      const area = document.getElementById('relatorio-folha-ponto');
-
-      if (!data.colaborador) {
-        area.innerHTML = '<div class="text-rose-400">Erro ao carregar dados.</div>';
-        return;
-      }
-
       const c = data.colaborador;
-      area.innerHTML = `
+
+      document.getElementById('relatorio-folha-ponto').innerHTML = `
         <div class="p-6 bg-slate-900/90 rounded-2xl border border-slate-800 folha-ponto">
-          <!-- CABEÇALHO COM LOGO -->
           <div class="flex justify-between items-center border-b border-slate-700 pb-4 mb-4">
-            <div class="flex items-center gap-3">
-              ${c.logo_base64 ? `<img src="${c.logo_base64}" class="h-12 w-auto object-contain">` : '<div class="text-3xl">🏢</div>'}
-              <div>
-                <h3 class="font-bold text-lg text-emerald-400">${c.razao_social || 'Empresa'}</h3>
-                <p class="text-xs text-slate-400">CNPJ: ${c.cnpj || '--'}</p>
-              </div>
+            <div>
+              <h3 class="font-bold text-lg text-emerald-400">${c.razao_social}</h3>
+              <p class="text-xs text-slate-400">CNPJ: ${c.cnpj}</p>
             </div>
             <div class="text-right">
               <div class="font-bold text-slate-200">FOLHA DE PONTO / ESPELHO DE JORNADA</div>
               <div class="text-xs text-slate-400">REP-P Portaria 671/2021 MTE</div>
             </div>
           </div>
-
-          <!-- DADOS DO COLABORADOR -->
           <div class="grid grid-cols-3 gap-2 p-3 bg-slate-950 rounded-xl border border-slate-800 text-xs mb-4">
             <div><b>Colaborador:</b> ${c.nome}</div>
             <div><b>CPF:</b> ${c.cpf}</div>
             <div><b>Cargo:</b> ${c.cargo || 'Colaborador'}</div>
           </div>
-
-          <!-- REGISTROS -->
           <table class="w-full text-left text-xs border-collapse mb-6">
             <thead>
               <tr class="border-b border-slate-700 text-slate-400">
@@ -535,21 +831,36 @@
                   <td class="py-2 font-bold ${m.tipo === 'ENTRADA' ? 'text-emerald-400' : 'text-amber-400'}">${m.tipo}</td>
                   <td class="py-2 text-slate-400">${m.ip_origem || 'Web'}</td>
                 </tr>
-              `).join('') || '<tr><td colspan="3" class="py-4 text-center text-slate-500 italic">Nenhuma marcação registrada.</td></tr>'}
+              `).join('') || '<tr><td colspan="3" class="py-4 text-center text-slate-500 italic">Sem registros.</td></tr>'}
             </tbody>
           </table>
-
-          <!-- ASSINATURAS -->
-          <div class="grid grid-cols-2 gap-8 pt-8 border-t border-slate-700 text-center text-xs">
-            <div>
-              <div class="border-t border-slate-500 pt-1">Assinatura do Colaborador (${c.nome})</div>
-            </div>
-            <div>
-              <div class="border-t border-slate-500 pt-1">Assinatura do Gestor / RH (${c.razao_social})</div>
-            </div>
-          </div>
         </div>
       `;
+    }
+
+    async function salvarEmpresa(e) {
+      e.preventDefault();
+      const file = document.getElementById('emp-logo-file').files;
+      const salvar = async (logoBase64 = null) => {
+        await fetch('/api/app', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'salvar_empresa',
+            razao_social: document.getElementById('emp-razao').value,
+            cnpj: document.getElementById('emp-cnpj').value,
+            endereco: document.getElementById('emp-endereco').value,
+            logo_base64: logoBase64
+          })
+        });
+        carregarEmpresaTopo();
+        alert('Dados da empresa atualizados!');
+      };
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = () => salvar(reader.result);
+        reader.readAsDataURL(file);
+      } else { salvar(); }
     }
 
     async function carregarAtestadosAdm() {
@@ -557,9 +868,7 @@
       const data = await res.json();
       document.getElementById('lista-atestados-adm').innerHTML = (data.atestados || []).map(a => `
         <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 flex justify-between items-center">
-          <div>
-            <b class="text-emerald-400">${a.colaborador_nome}</b>: ${a.motivo}
-          </div>
+          <div><b class="text-emerald-400">${a.colaborador_nome}</b>: ${a.motivo} (${a.data_inicio} a ${a.data_fim})</div>
           ${a.status === 'PENDENTE' ? `
             <div class="flex gap-2">
               <button onclick="avaliarAtestado(${a.id}, 'APROVADO')" class="px-2.5 py-1 bg-emerald-600 text-white font-bold rounded">Aprovar</button>
@@ -567,7 +876,7 @@
             </div>
           ` : `<span class="px-2 py-0.5 rounded text-[10px] font-bold ${a.status === 'APROVADO' ? 'bg-emerald-950 text-emerald-300' : 'bg-rose-950 text-rose-300'}">${a.status}</span>`}
         </div>
-      `).join('') || '<div class="text-slate-500 italic">Sem atestados.</div>';
+      `).join('');
     }
 
     async function avaliarAtestado(id, status) {
@@ -581,7 +890,7 @@
 
     async function enviarHolerite(e) {
       e.preventDefault();
-      const file = document.getElementById('holerite-file').files[0];
+      const file = document.getElementById('holerite-file').files;
       const reader = new FileReader();
       reader.onload = async function() {
         await fetch('/api/app', {
@@ -596,6 +905,7 @@
             nome_arquivo: file.name
           })
         });
+        alert('Holerite disponibilizado!');
       };
       if (file) reader.readAsDataURL(file);
     }
