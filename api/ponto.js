@@ -1,8 +1,8 @@
 const { neon } = require('@neondatabase/serverless');
 
 function unwrap(item) {
-  if (!item) return {};
-  if (Array.isArray(item)) return item[0] || {};
+  if (!item) return null;
+  if (Array.isArray(item)) return item.length > 0 ? item[0] : null;
   return item;
 }
 
@@ -21,22 +21,21 @@ module.exports = async function handler(req, res) {
 
   try {
     if (req.method === 'GET') {
-      const { cpf, colaborador_id } = req.query;
+      const { cpf, colaborador_id } = req.query || {};
       if (!cpf && !colaborador_id) return res.status(400).json({ error: 'CPF ou ID é obrigatório.' });
 
       let colaboradores;
-      if (cpf) {
-        const cpfLimpo = cpf.replace(/\D/g, '');
-        colaboradores = await sql`SELECT id, nome, cpf FROM colaboradores WHERE cpf = ${cpfLimpo};`;
-      } else {
+      if (colaborador_id) {
         colaboradores = await sql`SELECT id, nome, cpf FROM colaboradores WHERE id = ${colaborador_id};`;
-      }
-
-      if (colaboradores.length === 0) {
-        return res.status(404).json({ error: 'Colaborador não encontrado.' });
+      } else {
+        const cpfLimpo = cpf.replace(/\D/g, '');
+        colaboradores = await sql`SELECT id, nome, cpf FROM colaboradores WHERE (cpf = ${cpfLimpo} AND ${cpfLimpo} != '') OR cpf = ${cpf};`;
       }
 
       const colab = unwrap(colaboradores);
+      if (!colab || !colab.id) {
+        return res.status(404).json({ error: 'Colaborador não encontrado.' });
+      }
 
       const marcacoesHoje = await sql`
         SELECT id, tipo, data_hora, ip_origem
@@ -50,7 +49,7 @@ module.exports = async function handler(req, res) {
         SELECT id, tipo, data_hora, ip_origem
         FROM marcacoes_ponto
         WHERE colaborador_id = ${colab.id}
-        ORDER BY data_hora DESC LIMIT 30;
+        ORDER BY data_hora DESC LIMIT 50;
       `;
 
       return res.status(200).json({ colaborador: colab, marcacoes: marcacoesHoje, historico: historicoCompleto });
@@ -63,11 +62,16 @@ module.exports = async function handler(req, res) {
       }
 
       let colabId = colaborador_id;
-      if (cpf && !colabId) {
+      if (!colabId && cpf) {
         const cpfLimpo = cpf.replace(/\D/g, '');
-        const colabs = await sql`SELECT id FROM colaboradores WHERE cpf = ${cpfLimpo};`;
-        if (colabs.length === 0) return res.status(404).json({ error: 'Colaborador não cadastrado.' });
-        colabId = colabs[0].id;
+        const colabs = await sql`SELECT id FROM colaboradores WHERE (cpf = ${cpfLimpo} AND ${cpfLimpo} != '') OR cpf = ${cpf};`;
+        const colabObj = unwrap(colabs);
+        if (!colabObj || !colabObj.id) return res.status(404).json({ error: 'Colaborador não cadastrado.' });
+        colabId = colabObj.id;
+      }
+
+      if (!colabId) {
+        return res.status(400).json({ error: 'ID do colaborador inválido ou não fornecido.' });
       }
 
       const clientIp = req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '127.0.0.1';

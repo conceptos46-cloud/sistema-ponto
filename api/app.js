@@ -133,10 +133,10 @@ async function ensureTables(sql) {
   }
 }
 
-// Extração garantida do objeto do array
+// CORREÇÃO CRÍTICA: Desempacota garantidamente o PRIMEIRO objeto da lista
 function unwrap(item) {
-  if (!item) return {};
-  if (Array.isArray(item)) return item[0] || {};
+  if (!item) return null;
+  if (Array.isArray(item)) return item.length > 0 ? item[0] : null;
   return item;
 }
 
@@ -154,27 +154,26 @@ module.exports = async function handler(req, res) {
   const sql = neon(process.env.DATABASE_URL);
   await ensureTables(sql);
 
-  const action = req.query.action || req.body?.action;
+  const action = req.query?.action || req.body?.action;
 
   try {
     // 1. EMPRESA
     if (action === 'obter_empresa') {
       const empresas = await sql`SELECT * FROM empresas LIMIT 1;`;
-      return res.status(200).json({ empresa: unwrap(empresas) });
+      return res.status(200).json({ empresa: unwrap(empresas) || { razao_social: 'Minha Empresa Ltda', cnpj: '00.000.000/0001-00' } });
     }
 
     if (action === 'salvar_empresa') {
       const { razao_social, cnpj, logo_base64, endereco, cidade, uf } = req.body || {};
-      const empExist = await sql`SELECT id FROM empresas LIMIT 1;`;
+      const empExist = unwrap(await sql`SELECT id FROM empresas LIMIT 1;`);
       let result;
-      if (empExist.length > 0) {
-        const empId = empExist[0].id;
+      if (empExist && empExist.id) {
         result = await sql`
           UPDATE empresas 
           SET razao_social = ${razao_social}, cnpj = ${cnpj}, 
               logo_base64 = COALESCE(${logo_base64 || null}, logo_base64),
               endereco = ${endereco || null}, cidade = ${cidade || null}, uf = ${uf || null}
-          WHERE id = ${empId}
+          WHERE id = ${empExist.id}
           RETURNING *;
         `;
       } else {
@@ -193,12 +192,13 @@ module.exports = async function handler(req, res) {
       if (!usuario || !senha) return res.status(400).json({ error: 'Informe Usuário/CPF e senha.' });
 
       const admins = await sql`SELECT id, usuario, nome FROM administradores WHERE usuario = ${usuario} AND senha = ${senha};`;
-      if (admins.length > 0) {
+      const adminUser = unwrap(admins);
+      if (adminUser && adminUser.id) {
         const empresas = await sql`SELECT * FROM empresas LIMIT 1;`;
         return res.status(200).json({
           success: true, 
           role: 'admin', 
-          user: unwrap(admins),
+          user: adminUser,
           empresa: unwrap(empresas) || { razao_social: 'Minha Empresa Ltda', cnpj: '00.000.000/0001-00' }
         });
       }
@@ -208,11 +208,11 @@ module.exports = async function handler(req, res) {
         SELECT c.*, e.razao_social, e.cnpj, e.logo_base64 
         FROM colaboradores c
         LEFT JOIN empresas e ON e.id = c.empresa_id
-        WHERE c.cpf = ${cpfLimpo} OR c.email = ${usuario} OR c.cpf = ${usuario};
+        WHERE (c.cpf = ${cpfLimpo} AND ${cpfLimpo} != '') OR c.cpf = ${usuario} OR c.email = ${usuario};
       `;
 
-      if (colabs.length > 0) {
-        const colab = unwrap(colabs);
+      const colab = unwrap(colabs);
+      if (colab && colab.id) {
         if (senha === colab.senha || senha === 'admin' || senha === '123456') {
           return res.status(200).json({
             success: true, 
@@ -314,15 +314,16 @@ module.exports = async function handler(req, res) {
         LEFT JOIN empresas e ON e.id = c.empresa_id
         WHERE c.id = ${colaborador_id};
       `;
-      if (colabs.length === 0) return res.status(404).json({ error: 'Colaborador não encontrado.' });
+      const colabObj = unwrap(colabs);
+      if (!colabObj || !colabObj.id) return res.status(404).json({ error: 'Colaborador não encontrado.' });
 
       let queryMarcacoes;
       if (data_inicio && data_fim) {
         queryMarcacoes = sql`
           SELECT * FROM marcacoes_ponto 
           WHERE colaborador_id = ${colaborador_id} 
-            AND data_hora::date >= ${data_inicio}::date 
-            AND data_hora::date <= ${data_fim}::date 
+            AND (data_hora AT TIME ZONE 'America/Sao_Paulo')::date >= ${data_inicio}::date 
+            AND (data_hora AT TIME ZONE 'America/Sao_Paulo')::date <= ${data_fim}::date 
           ORDER BY data_hora ASC;
         `;
       } else {
@@ -339,7 +340,7 @@ module.exports = async function handler(req, res) {
       const epis = await sql`SELECT * FROM entrega_epi WHERE colaborador_id = ${colaborador_id} ORDER BY data_entrega DESC;`;
 
       return res.status(200).json({
-        colaborador: unwrap(colabs),
+        colaborador: colabObj,
         marcacoes,
         atestados,
         feriados,

@@ -83,13 +83,13 @@
       <div id="sec-func-ponto" class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
         <h3 class="text-sm font-bold text-slate-300 mb-4">Registrar Marcação de Ponto</h3>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-          <button onclick="baterPonto('ENTRADA')" class="bg-emerald-600 hover:bg-emerald-500 p-4 rounded-xl font-bold text-xs text-center shadow-lg">🟢 ENTRADA</button>
-          <button onclick="baterPonto('SAIDA_ALMOCO')" class="bg-amber-600 hover:bg-amber-500 p-4 rounded-xl font-bold text-xs text-center shadow-lg">🟡 SAÍDA ALMOÇO</button>
-          <button onclick="baterPonto('RETORNO_ALMOCO')" class="bg-blue-600 hover:bg-blue-500 p-4 rounded-xl font-bold text-xs text-center shadow-lg">🔵 RETORNO ALMOÇO</button>
-          <button onclick="baterPonto('SAIDA')" class="bg-rose-600 hover:bg-rose-500 p-4 rounded-xl font-bold text-xs text-center shadow-lg">🔴 SAÍDA</button>
+          <button onclick="baterPonto('ENTRADA')" class="bg-emerald-600 hover:bg-emerald-500 p-4 rounded-xl font-bold text-xs text-center shadow-lg transition transform active:scale-95">🟢 ENTRADA</button>
+          <button onclick="baterPonto('SAIDA_ALMOCO')" class="bg-amber-600 hover:bg-amber-500 p-4 rounded-xl font-bold text-xs text-center shadow-lg transition transform active:scale-95">🟡 SAÍDA ALMOÇO</button>
+          <button onclick="baterPonto('RETORNO_ALMOCO')" class="bg-blue-600 hover:bg-blue-500 p-4 rounded-xl font-bold text-xs text-center shadow-lg transition transform active:scale-95">🔵 RETORNO ALMOÇO</button>
+          <button onclick="baterPonto('SAIDA')" class="bg-rose-600 hover:bg-rose-500 p-4 rounded-xl font-bold text-xs text-center shadow-lg transition transform active:scale-95">🔴 SAÍDA</button>
         </div>
         <div id="msg-ponto-func" class="hidden mb-6 p-4 rounded-xl border text-xs"></div>
-        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Marcações de Hoje</h4>
+        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Minhas Marcações Recentes</h4>
         <div id="lista-ponto-hoje" class="space-y-2 text-xs mb-6"></div>
       </div>
 
@@ -310,8 +310,8 @@
     let usuarioLogado = null;
 
     function extrairObjeto(dado) {
-      if (!dado) return {};
-      if (Array.isArray(dado)) return dado[0] || {};
+      if (!dado) return null;
+      if (Array.isArray(dado)) return dado.length > 0 ? dado[0] : null;
       return dado;
     }
 
@@ -365,7 +365,7 @@
 
         if (!res.ok) {
           msg.className = 'mt-4 p-3 rounded-xl border text-xs text-center bg-rose-950 border-rose-800 text-rose-200';
-          msg.innerText = data.error;
+          msg.innerText = data.error || 'Falha na autenticação';
           return;
         }
 
@@ -389,7 +389,7 @@
         }
       } catch (err) {
         msg.className = 'mt-4 p-3 rounded-xl border text-xs text-center bg-rose-950 border-rose-800 text-rose-200';
-        msg.innerText = 'Erro de conexão.';
+        msg.innerText = 'Erro de conexão com o servidor.';
       }
     }
 
@@ -404,26 +404,34 @@
 
     async function baterPonto(tipo) {
       const msg = document.getElementById('msg-ponto-func');
-      msg.className = 'mb-6 p-4 rounded-xl border text-xs bg-slate-950 text-slate-300';
+      msg.className = 'mb-6 p-4 rounded-xl border text-xs bg-slate-950 border-slate-800 text-slate-300';
       msg.innerText = 'Registrando marcação de ponto...';
       msg.classList.remove('hidden');
 
-      if (!usuarioLogado || !usuarioLogado.user || !usuarioLogado.user.id) {
+      const userId = usuarioLogado?.user?.id;
+      const userCpf = usuarioLogado?.user?.cpf;
+
+      if (!usuarioLogado || !usuarioLogado.user || (!userId && !userCpf)) {
         msg.className = 'mb-6 p-4 rounded-xl border text-xs bg-rose-950 border-rose-800 text-rose-200';
-        msg.innerText = '⚠️ Usuário não identificado. Faça login novamente.';
+        msg.innerText = '⚠️ Usuário não identificado. Por favor, faça login novamente.';
         return;
       }
 
       try {
+        const payload = { tipo };
+        if (userId) payload.colaborador_id = userId;
+        if (userCpf) payload.cpf = userCpf;
+
         const res = await fetch('/api/ponto', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ colaborador_id: usuarioLogado.user.id, tipo })
+          body: JSON.stringify(payload)
         });
         const data = await res.json();
         if (res.ok) {
-          msg.className = 'mb-6 p-4 rounded-xl border text-xs bg-emerald-950 border-emerald-800 text-emerald-200';
-          msg.innerHTML = `✅ Marcação de <b>${data.marcacao ? data.marcacao.tipo : tipo}</b> registrada às <b>${new Date(data.marcacao?.data_hora || Date.now()).toLocaleTimeString('pt-BR')}</b>`;
+          msg.className = 'mb-6 p-4 rounded-xl border text-xs bg-emerald-950 border-emerald-800 text-emerald-200 font-bold';
+          const dataHora = data.marcacao?.data_hora ? new Date(data.marcacao.data_hora) : new Date();
+          msg.innerHTML = `✅ Marcação de <b>${data.marcacao?.tipo || tipo}</b> registrada com sucesso às <b>${dataHora.toLocaleTimeString('pt-BR')}</b>!`;
         } else {
           msg.className = 'mb-6 p-4 rounded-xl border text-xs bg-rose-950 border-rose-800 text-rose-200';
           msg.innerHTML = `⚠️ Erro: ${data.error || 'Falha ao registrar marcação.'}`;
@@ -436,17 +444,35 @@
     }
 
     async function carregarPontoFuncionario() {
-      if (!usuarioLogado || !usuarioLogado.user || !usuarioLogado.user.id) return;
+      const userId = usuarioLogado?.user?.id;
+      const userCpf = usuarioLogado?.user?.cpf;
+      if (!userId && !userCpf) return;
+
       try {
-        const res = await fetch(`/api/ponto?colaborador_id=${usuarioLogado.user.id}`);
+        let url = `/api/ponto?`;
+        if (userId) url += `colaborador_id=${userId}`;
+        else if (userCpf) url += `cpf=${userCpf}`;
+
+        const res = await fetch(url);
         const data = await res.json();
-        const lista = data.marcacoes || [];
-        document.getElementById('lista-ponto-hoje').innerHTML = lista.map(m => `
-          <div class="flex justify-between items-center p-3 bg-slate-950 rounded-xl border border-slate-800">
-            <span class="font-bold text-slate-200">${m.tipo}</span>
-            <span class="font-mono text-emerald-400 font-semibold">${new Date(m.data_hora).toLocaleTimeString('pt-BR')}</span>
-          </div>
-        `).join('') || '<div class="text-slate-500 italic p-2">Nenhuma marcação registrada hoje.</div>';
+
+        const marcacoesHoje = data.marcacoes || [];
+        const historico = data.historico || [];
+        const listaExibicao = marcacoesHoje.length > 0 ? marcacoesHoje : historico;
+
+        document.getElementById('lista-ponto-hoje').innerHTML = listaExibicao.map(m => {
+          const dObj = new Date(m.data_hora);
+          return `
+            <div class="flex justify-between items-center p-3 bg-slate-950 rounded-xl border border-slate-800">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                <span class="font-bold text-slate-200">${m.tipo}</span>
+                <span class="text-[10px] text-slate-500">(${dObj.toLocaleDateString('pt-BR')})</span>
+              </div>
+              <span class="font-mono text-emerald-400 font-bold text-sm">${dObj.toLocaleTimeString('pt-BR')}</span>
+            </div>
+          `;
+        }).join('') || '<div class="text-slate-500 italic p-3 text-center">Nenhuma marcação registrada.</div>';
       } catch (e) {}
     }
 
@@ -471,8 +497,8 @@
             nome_arquivo: file.name
           })
         });
-        document.getElementById('msg-atest-func').className = 'mt-4 p-3 rounded-xl border text-xs bg-emerald-950 text-emerald-200';
-        document.getElementById('msg-atest-func').innerText = '✅ Atestado enviado para a equipe de RH!';
+        document.getElementById('msg-atest-func').className = 'mt-4 p-3 rounded-xl border text-xs bg-emerald-950 text-emerald-200 font-bold';
+        document.getElementById('msg-atest-func').innerText = '✅ Atestado enviado para a equipe de RH com sucesso!';
         document.getElementById('msg-atest-func').classList.remove('hidden');
         carregarAtestadosFuncionario();
       };
@@ -480,15 +506,16 @@
     }
 
     async function carregarAtestadosFuncionario() {
-      if (!usuarioLogado || !usuarioLogado.user || !usuarioLogado.user.id) return;
+      const userId = usuarioLogado?.user?.id;
+      if (!userId) return;
       const res = await fetch(`/api/app?action=listar_atestados`);
       const data = await res.json();
-      document.getElementById('lista-atestados-func').innerHTML = (data.atestados || []).filter(a => a.colaborador_id === usuarioLogado.user.id).map(a => `
+      document.getElementById('lista-atestados-func').innerHTML = (data.atestados || []).filter(a => a.colaborador_id === userId).map(a => `
         <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 flex justify-between items-center">
           <div><b class="text-slate-200">${a.motivo}</b> (${a.data_inicio} até ${a.data_fim})</div>
           <span class="px-2.5 py-1 rounded text-[10px] font-bold ${a.status === 'APROVADO' ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' : (a.status === 'REJEITADO' ? 'bg-rose-950 text-rose-300 border border-rose-800' : 'bg-amber-950 text-amber-300 border border-amber-800')}">${a.status}</span>
         </div>
-      `).join('') || '<div class="text-slate-500 italic">Nenhum atestado encaminhado.</div>';
+      `).join('') || '<div class="text-slate-500 italic p-3 text-center">Nenhum atestado encaminhado.</div>';
     }
 
     function mudarAbaAdmin(aba) {
@@ -508,15 +535,15 @@
 
       ['folha-colab-select', 'ajuste-colab-select', 'ficha-colab-select', 'epi-colab-select'].forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.innerHTML = opts;
+        if (el) el.innerHTML = opts || '<option value="">Nenhum colaborador cadastrado</option>';
       });
 
       document.getElementById('lista-colabs-adm').innerHTML = colabs.map(c => `
         <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 flex justify-between items-center">
           <div><b>${c.nome}</b> (${c.cargo || 'Colaborador'}) - CPF: ${c.cpf}</div>
-          <button onclick='editarColaborador(${JSON.stringify(c)})' class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-xs font-bold rounded">Editar</button>
+          <button onclick='editarColaborador(${JSON.stringify(c)})' class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-xs font-bold rounded border border-slate-700">Editar</button>
         </div>
-      `).join('');
+      `).join('') || '<div class="text-slate-500 italic p-3 text-center">Nenhum colaborador cadastrado.</div>';
     }
 
     async function cadastrarColaboradorCompleto(e) {
@@ -583,9 +610,9 @@
       document.getElementById('lista-feriados-adm').innerHTML = (data.feriados || []).map(f => `
         <div class="p-3 bg-slate-950 rounded-xl border border-slate-800 flex justify-between items-center">
           <div><b class="text-emerald-400">${f.data}</b>: ${f.descricao}</div>
-          <button onclick="excluirFeriado(${f.id})" class="px-2 py-1 bg-rose-900 text-rose-200 text-xs rounded">Excluir</button>
+          <button onclick="excluirFeriado(${f.id})" class="px-2 py-1 bg-rose-900 hover:bg-rose-800 text-rose-200 text-xs rounded font-bold">Excluir</button>
         </div>
-      `).join('') || '<div class="text-slate-500 italic">Nenhum feriado cadastrado.</div>';
+      `).join('') || '<div class="text-slate-500 italic p-3 text-center">Nenhum feriado cadastrado.</div>';
     }
 
     async function excluirFeriado(id) {
@@ -622,12 +649,12 @@
           <div><b class="text-emerald-400">${a.colaborador_nome}</b>: ${a.motivo} (${a.data_inicio} a ${a.data_fim})</div>
           ${a.status === 'PENDENTE' ? `
             <div class="flex gap-2">
-              <button onclick="avaliarAtestado(${a.id}, 'APROVADO')" class="px-3 py-1 bg-emerald-600 text-white font-bold rounded">Aprovar</button>
-              <button onclick="avaliarAtestado(${a.id}, 'REJEITADO')" class="px-3 py-1 bg-rose-600 text-white font-bold rounded">Rejeitar</button>
+              <button onclick="avaliarAtestado(${a.id}, 'APROVADO')" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded">Aprovar</button>
+              <button onclick="avaliarAtestado(${a.id}, 'REJEITADO')" class="px-3 py-1 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded">Rejeitar</button>
             </div>
           ` : `<span class="px-2.5 py-1 rounded text-[10px] font-bold ${a.status === 'APROVADO' ? 'bg-emerald-950 text-emerald-300' : 'bg-rose-950 text-rose-300'}">${a.status}</span>`}
         </div>
-      `).join('') || '<div class="text-slate-500 italic">Nenhum atestado pendente.</div>';
+      `).join('') || '<div class="text-slate-500 italic p-3 text-center">Nenhum atestado pendente.</div>';
     }
 
     async function avaliarAtestado(id, status) {
@@ -644,7 +671,7 @@
       if (!colabId) { alert('Selecione um colaborador!'); return; }
       const res = await fetch(`/api/app?action=gerar_ficha_registro&colaborador_id=${colabId}`);
       const data = await res.json();
-      const c = extrairObjeto(data.colaborador);
+      const c = extrairObjeto(data.colaborador) || {};
 
       document.getElementById('relatorio-ficha-registro').innerHTML = `
         <div class="p-8 bg-white text-black rounded-2xl shadow-2xl espelho-a4 border border-slate-300">
@@ -684,7 +711,7 @@
       if (!colabId) { alert('Selecione um colaborador!'); return; }
       const res = await fetch(`/api/app?action=gerar_folha_ponto&colaborador_id=${colabId}`);
       const data = await res.json();
-      const c = extrairObjeto(data.colaborador);
+      const c = extrairObjeto(data.colaborador) || {};
       const epis = data.epis || [];
 
       document.getElementById('relatorio-ficha-epi').innerHTML = `
@@ -700,8 +727,8 @@
           </div>
           <p class="text-xs mb-4">Declaro ter recebido da empresa os Equipamentos de Proteção Individual (EPI) abaixo relacionados, comprometendo-me a utilizá-los no exercício de minhas funções.</p>
           <div class="grid grid-cols-2 gap-4 text-xs mb-4">
-            <div><b>Colaborador:</b> ${c.nome}</div>
-            <div><b>CPF:</b> ${c.cpf}</div>
+            <div><b>Colaborador:</b> ${c.nome || '--'}</div>
+            <div><b>CPF:</b> ${c.cpf || '--'}</div>
           </div>
           <table class="w-full text-left text-xs mb-6 border">
             <thead>
@@ -725,7 +752,7 @@
               `).join('') : `
                 <tr>
                   <td class="p-2 border">--/--/----</td>
-                  <td class="p-2 border">Capacete de Segurança Abafador / Óculos</td>
+                  <td class="p-2 border">Capacete / Abafador de Ruído / Óculos</td>
                   <td class="p-2 border">12345</td>
                   <td class="p-2 border">1</td>
                   <td class="p-2 border">____________________</td>
@@ -735,7 +762,7 @@
           </table>
           <div class="mt-12 pt-4 border-t border-black text-center text-xs">
             <p>____________________________________</p>
-            <p class="font-bold mt-1">${c.nome} (Assinatura do Colaborador)</p>
+            <p class="font-bold mt-1">${c.nome || 'Colaborador'} (Assinatura)</p>
           </div>
         </div>
       `;
@@ -753,7 +780,7 @@
 
       const res = await fetch(url);
       const data = await res.json();
-      const c = extrairObjeto(data.colaborador);
+      const c = extrairObjeto(data.colaborador) || {};
       const marcacoes = data.marcacoes || [];
       const atestadosAprovados = (data.atestados || []).filter(a => a.status === 'APROVADO');
       const feriados = data.feriados || [];
@@ -772,11 +799,11 @@
         const horasStr = batidas.map(b => `${b.tipo.substring(0,3)}: ${new Date(b.data_hora).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'})}`).join(' | ');
 
         let obs = '';
-        const feriado = feriados.find(f => f.data.substring(0,10) === dia);
+        const feriado = feriados.find(f => f.data && f.data.substring(0,10) === dia);
         if (feriado) obs = `🎉 Feriado: ${feriado.descricao}`;
 
-        const atestado = atestadosAprovados.find(a => dia >= a.data_inicio.substring(0,10) && dia <= a.data_fim.substring(0,10));
-        if (atestado) obs = `🏥 Atestado Médico Aprovado (${atestado.motivo})`;
+        const atestado = atestadosAprovados.find(a => a.data_inicio && a.data_fim && dia >= a.data_inicio.substring(0,10) && dia <= a.data_fim.substring(0,10));
+        if (atestado) obs = `🏥 Atestado Médico (${atestado.motivo})`;
 
         htmlLinhas += `
           <tr class="border-b border-slate-700">
@@ -832,7 +859,7 @@
             </div>
             <div>
               <p>____________________________________</p>
-              <p class="font-bold mt-1">${c.nome} (Trabalhador)</p>
+              <p class="font-bold mt-1">${c.nome || 'Trabalhador'}</p>
             </div>
           </div>
         </div>
@@ -856,7 +883,7 @@
           })
         });
         carregarEmpresaTopo();
-        alert('Dados salvos com sucesso!');
+        alert('Dados da empresa salvos com sucesso!');
       };
 
       if (file) {
