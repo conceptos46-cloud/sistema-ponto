@@ -1,4 +1,4 @@
-﻿const { neon } = require('@neondatabase/serverless');
+const { neon } = require('@neondatabase/serverless');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -71,7 +71,8 @@ module.exports = async function handler(req, res) {
         RETURNING id, data_hora, tipo, ip_origem;
       `;
 
-      return res.status(201).json({ message: 'Marcação registrada com sucesso!', marcacao: nova[0] });
+      const marcacaoObj = Array.isArray(nova) ? nova[0] : nova;
+      return res.status(201).json({ message: 'Marcação registrada com sucesso!', marcacao: marcacaoObj });
     }
 
     return res.status(405).json({ error: 'Método não permitido.' });

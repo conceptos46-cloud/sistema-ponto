@@ -323,7 +323,7 @@
 
     function extrairObjeto(dado) {
       if (!dado) return {};
-      if (Array.isArray(dado)) return dado || {};
+      if (Array.isArray(dado)) return dado[0] || {};
       return dado;
     }
 
@@ -415,6 +415,10 @@
     }
 
     async function baterPonto(tipo) {
+      if (!usuarioLogado || !usuarioLogado.user || !usuarioLogado.user.id) {
+        alert('Erro ao identificar usuário logado. Por favor, refaça o login.');
+        return;
+      }
       const res = await fetch('/api/ponto', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -423,12 +427,13 @@
       const data = await res.json();
       const msg = document.getElementById('msg-ponto-func');
       msg.className = res.ok ? 'mb-6 p-4 rounded-xl border text-xs bg-emerald-950 border-emerald-800 text-emerald-200' : 'mb-6 p-4 rounded-xl border text-xs bg-rose-950 border-rose-800 text-rose-200';
-      msg.innerHTML = res.ok ? `✅ Marcação registrada (${data.marcacao.tipo})` : `⚠️ ${data.error}`;
+      msg.innerHTML = res.ok ? `✅ Marcação registrada (${data.marcacao ? data.marcacao.tipo : tipo})` : `⚠️ ${data.error}`;
       msg.classList.remove('hidden');
       carregarPontoFuncionario();
     }
 
     async function carregarPontoFuncionario() {
+      if (!usuarioLogado || !usuarioLogado.user || !usuarioLogado.user.id) return;
       const res = await fetch(`/api/ponto?colaborador_id=${usuarioLogado.user.id}`);
       const data = await res.json();
       document.getElementById('lista-ponto-hoje').innerHTML = (data.marcacoes || []).map(m => `
@@ -442,7 +447,7 @@
     async function enviarAtestado(e) {
       e.preventDefault();
       const fileInput = document.getElementById('atest-arquivo');
-      const file = fileInput.files;
+      const file = fileInput.files[0];
       if (!file) return;
 
       const reader = new FileReader();
@@ -469,6 +474,7 @@
     }
 
     async function carregarAtestadosFuncionario() {
+      if (!usuarioLogado || !usuarioLogado.user || !usuarioLogado.user.id) return;
       const res = await fetch(`/api/app?action=listar_atestados`);
       const data = await res.json();
       document.getElementById('lista-atestados-func').innerHTML = (data.atestados || []).filter(a => a.colaborador_id === usuarioLogado.user.id).map(a => `
@@ -483,6 +489,9 @@
       ['ponto', 'ajustes', 'feriados', 'atestados', 'colabs', 'ficha', 'epi', 'empresa'].forEach(a => {
         document.getElementById(`sec-adm-${a}`).classList.toggle('hidden', a !== aba);
       });
+      if (aba === 'colabs') carregarColaboradoresSelect();
+      if (aba === 'feriados') carregarFeriadosAdm();
+      if (aba === 'atestados') carregarAtestadosAdm();
     }
 
     async function carregarColaboradoresSelect() {
@@ -598,7 +607,6 @@
       const atestadosAprovados = (data.atestados || []).filter(a => a.status === 'APROVADO');
       const feriados = data.feriados || [];
 
-      // Mapeamento diário
       const diasMap = {};
       marcacoes.forEach(m => {
         const dia = m.data_hora.substring(0, 10);
@@ -607,13 +615,11 @@
       });
 
       let htmlLinhas = '';
-      let saldoMinutosTotal = 0;
 
       Object.keys(diasMap).sort().forEach(dia => {
         const batidas = diasMap[dia];
         const horasStr = batidas.map(b => `${b.tipo.substring(0,3)}: ${new Date(b.data_hora).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'})}`).join(' | ');
 
-        // Verificação de Atestado/Feriado
         let obs = '';
         const feriado = feriados.find(f => f.data.substring(0,10) === dia);
         if (feriado) obs = `🎉 Feriado: ${feriado.descricao}`;
@@ -685,7 +691,7 @@
     async function salvarEmpresa(e) {
       e.preventDefault();
       const fileInput = document.getElementById('emp-logo-file');
-      const file = fileInput.files;
+      const file = fileInput.files[0];
 
       const salvar = async (logoBase64 = null) => {
         await fetch('/api/app', {

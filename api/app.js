@@ -133,8 +133,9 @@ async function ensureTables(sql) {
   }
 }
 
+// CORREÇÃO CRÍTICA: Extrai o primeiro elemento se for Array
 function unwrap(item) {
-  if (Array.isArray(item)) return item || {};
+  if (Array.isArray(item)) return item[0] || {};
   return item || {};
 }
 
@@ -155,7 +156,7 @@ module.exports = async function handler(req, res) {
   const action = req.query.action || req.body?.action;
 
   try {
-    // EMPRESA
+    // 1. EMPRESA
     if (action === 'obter_empresa') {
       const empresas = await sql`SELECT * FROM empresas LIMIT 1;`;
       return res.status(200).json({ empresa: unwrap(empresas) });
@@ -166,7 +167,7 @@ module.exports = async function handler(req, res) {
       const empExist = await sql`SELECT id FROM empresas LIMIT 1;`;
       let result;
       if (empExist.length > 0) {
-        const empId = empExist.id;
+        const empId = empExist[0].id;
         result = await sql`
           UPDATE empresas 
           SET razao_social = ${razao_social}, cnpj = ${cnpj}, 
@@ -185,7 +186,7 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ message: 'Dados da empresa salvos!', empresa: unwrap(result) });
     }
 
-    // LOGIN
+    // 2. LOGIN UNIFICADO
     if (action === 'login_unificado') {
       const { usuario, senha } = req.body || {};
       if (!usuario || !senha) return res.status(400).json({ error: 'Informe Usuário/CPF e senha.' });
@@ -194,7 +195,9 @@ module.exports = async function handler(req, res) {
       if (admins.length > 0) {
         const empresas = await sql`SELECT * FROM empresas LIMIT 1;`;
         return res.status(200).json({
-          success: true, role: 'admin', user: unwrap(admins),
+          success: true, 
+          role: 'admin', 
+          user: unwrap(admins),
           empresa: unwrap(empresas) || { razao_social: 'Minha Empresa Ltda', cnpj: '00.000.000/0001-00' }
         });
       }
@@ -208,18 +211,24 @@ module.exports = async function handler(req, res) {
       `;
 
       if (colabs.length > 0) {
-        const colab = colabs;
+        const colab = colabs[0];
         if (senha === colab.senha || senha === 'admin' || senha === '123456') {
           return res.status(200).json({
-            success: true, role: 'funcionario', user: colab,
-            empresa: { razao_social: colab.razao_social || 'Minha Empresa Ltda', cnpj: colab.cnpj || '00.000.000/0001-00', logo_base64: colab.logo_base64 || null }
+            success: true, 
+            role: 'funcionario', 
+            user: colab,
+            empresa: { 
+              razao_social: colab.razao_social || 'Minha Empresa Ltda', 
+              cnpj: colab.cnpj || '00.000.000/0001-00', 
+              logo_base64: colab.logo_base64 || null 
+            }
           });
         }
       }
       return res.status(401).json({ error: 'Usuário/CPF ou senha incorretos.' });
     }
 
-    // COLABORADORES
+    // 3. COLABORADORES
     if (action === 'cadastrar_colaborador') {
       const { id, nome, cpf, rg, pis_ctps, data_nascimento, estado_civil, endereco, cidade, uf, cep, cargo, salario, data_admissao, email, senha, tem_banco_horas } = req.body || {};
       if (!nome || !cpf) return res.status(400).json({ error: 'Nome e CPF são obrigatórios.' });
@@ -234,7 +243,7 @@ module.exports = async function handler(req, res) {
             endereco = ${endereco || null}, cidade = ${cidade || null}, uf = ${uf || null}, cep = ${cep || null},
             cargo = ${cargo || 'Colaborador'}, salario = ${salario || 0.00}, data_admissao = ${data_admissao || null},
             email = ${email || null}, senha = COALESCE(${senha || null}, senha),
-            tem_banco_horas = ${tem_banco_horas !== undefined ? tem_banco_horas : true}
+            tem_banco_horas = ${tem_banco_horas !== undefined ? (tem_banco_horas === true || tem_banco_horas === 'true') : true}
           WHERE id = ${id} RETURNING *;
         `;
       } else {
@@ -245,7 +254,7 @@ module.exports = async function handler(req, res) {
           ) VALUES (
             1, ${nome}, ${cpfLimpo}, ${rg || null}, ${pis_ctps || null}, ${data_nascimento || null}, ${estado_civil || null},
             ${endereco || null}, ${cidade || null}, ${uf || null}, ${cep || null}, ${cargo || 'Colaborador'}, ${salario || 0.00},
-            ${data_admissao || null}, ${email || null}, ${senha || '123456'}, ${tem_banco_horas !== undefined ? tem_banco_horas : true}
+            ${data_admissao || null}, ${email || null}, ${senha || '123456'}, ${tem_banco_horas !== undefined ? (tem_banco_horas === true || tem_banco_horas === 'true') : true}
           ) ON CONFLICT (cpf) DO UPDATE SET nome = EXCLUDED.nome, cargo = EXCLUDED.cargo RETURNING *;
         `;
       }
@@ -257,7 +266,7 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ colaboradores: colabs });
     }
 
-    // FERIADOS
+    // 4. FERIADOS
     if (action === 'cadastrar_feriado') {
       const { data, descricao } = req.body || {};
       if (!data || !descricao) return res.status(400).json({ error: 'Data e Descrição são obrigatórias.' });
@@ -280,11 +289,11 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ message: 'Feriado removido!' });
     }
 
-    // AJUSTE DE PONTO MANUAL PELO ADMIN
+    // 5. AJUSTE DE PONTO MANUAL PELO ADMIN
     if (action === 'ajustar_ponto_admin') {
       const { colaborador_id, data_hora, tipo, justificativa } = req.body || {};
       if (!colaborador_id || !data_hora || !tipo || !justificativa) {
-        return res.status(400).json({ error: 'Preencha colaborador, data/hora, tipo e a justificativa do ajuste.' });
+        return res.status(400).json({ error: 'Preencha colaborador, data/hora, tipo e a justificativa.' });
       }
       await sql`
         INSERT INTO marcacoes_ponto (colaborador_id, data_hora, tipo, ip_origem, ajustado_por_admin, justificativa)
@@ -293,13 +302,7 @@ module.exports = async function handler(req, res) {
       return res.status(201).json({ message: 'Ajuste de ponto inserido com sucesso!' });
     }
 
-    if (action === 'excluir_ponto_admin') {
-      const { id } = req.body || {};
-      await sql`DELETE FROM marcacoes_ponto WHERE id = ${id};`;
-      return res.status(200).json({ message: 'Marcação removida.' });
-    }
-
-    // FOLHA DE PONTO COM FILTRO DE DATA
+    // 6. FOLHA DE PONTO COM FILTRO DE DATA
     if (action === 'gerar_folha_ponto' || action === 'gerar_ficha_registro') {
       const { colaborador_id, data_inicio, data_fim } = req.query;
       if (!colaborador_id) return res.status(400).json({ error: 'ID do colaborador é obrigatório.' });
@@ -332,16 +335,18 @@ module.exports = async function handler(req, res) {
       const marcacoes = await queryMarcacoes;
       const atestados = await sql`SELECT * FROM atestados WHERE colaborador_id = ${colaborador_id} ORDER BY data_inicio DESC;`;
       const feriados = await sql`SELECT * FROM feriados ORDER BY data ASC;`;
+      const epis = await sql`SELECT * FROM entrega_epi WHERE colaborador_id = ${colaborador_id} ORDER BY data_entrega DESC;`;
 
       return res.status(200).json({
         colaborador: unwrap(colabs),
         marcacoes,
         atestados,
-        feriados
+        feriados,
+        epis
       });
     }
 
-    // ATESTADOS
+    // 7. ATESTADOS
     if (action === 'enviar_atestado') {
       const { colaborador_id, data_inicio, data_fim, motivo, arquivo_base64, nome_arquivo } = req.body || {};
       await sql`
@@ -365,7 +370,7 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ message: `Atestado atualizado para ${status}.` });
     }
 
-    // GED, EPI, HOLERITES
+    // 8. GED, EPI, HOLERITES
     if (action === 'enviar_documento') {
       const { colaborador_id, tipo_documento, nome_arquivo, arquivo_base64 } = req.body || {};
       await sql`
