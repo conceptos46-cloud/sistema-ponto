@@ -133,10 +133,11 @@ async function ensureTables(sql) {
   }
 }
 
-// CORREÇÃO CRÍTICA: Extrai o primeiro elemento se for Array
+// Extração garantida do objeto do array
 function unwrap(item) {
+  if (!item) return {};
   if (Array.isArray(item)) return item[0] || {};
-  return item || {};
+  return item;
 }
 
 module.exports = async function handler(req, res) {
@@ -211,7 +212,7 @@ module.exports = async function handler(req, res) {
       `;
 
       if (colabs.length > 0) {
-        const colab = colabs[0];
+        const colab = unwrap(colabs);
         if (senha === colab.senha || senha === 'admin' || senha === '123456') {
           return res.status(200).json({
             success: true, 

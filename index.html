@@ -77,18 +77,16 @@
         <div class="flex flex-wrap gap-2">
           <button onclick="mudarAbaFunc('ponto')" id="tabf-ponto" class="px-3 py-2 bg-emerald-600 text-white text-xs font-bold rounded-xl">⏱️ Bater Ponto</button>
           <button onclick="mudarAbaFunc('atestado')" id="tabf-atestado" class="px-3 py-2 bg-slate-800 text-slate-300 text-xs font-bold rounded-xl hover:bg-slate-700">🏥 Atestados</button>
-          <button onclick="mudarAbaFunc('docs')" id="tabf-docs" class="px-3 py-2 bg-slate-800 text-slate-300 text-xs font-bold rounded-xl hover:bg-slate-700">📂 Documentos</button>
-          <button onclick="mudarAbaFunc('holerites')" id="tabf-holerites" class="px-3 py-2 bg-slate-800 text-slate-300 text-xs font-bold rounded-xl hover:bg-slate-700">💵 Holerites</button>
         </div>
       </div>
 
       <div id="sec-func-ponto" class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
         <h3 class="text-sm font-bold text-slate-300 mb-4">Registrar Marcação de Ponto</h3>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-          <button onclick="baterPonto('ENTRADA')" class="bg-emerald-600 hover:bg-emerald-500 p-4 rounded-xl font-bold text-xs text-center">🟢 ENTRADA</button>
-          <button onclick="baterPonto('SAIDA_ALMOCO')" class="bg-amber-600 hover:bg-amber-500 p-4 rounded-xl font-bold text-xs text-center">🟡 SAÍDA ALMOÇO</button>
-          <button onclick="baterPonto('RETORNO_ALMOCO')" class="bg-blue-600 hover:bg-blue-500 p-4 rounded-xl font-bold text-xs text-center">🔵 RETORNO ALMOÇO</button>
-          <button onclick="baterPonto('SAIDA')" class="bg-rose-600 hover:bg-rose-500 p-4 rounded-xl font-bold text-xs text-center">🔴 SAÍDA</button>
+          <button onclick="baterPonto('ENTRADA')" class="bg-emerald-600 hover:bg-emerald-500 p-4 rounded-xl font-bold text-xs text-center shadow-lg">🟢 ENTRADA</button>
+          <button onclick="baterPonto('SAIDA_ALMOCO')" class="bg-amber-600 hover:bg-amber-500 p-4 rounded-xl font-bold text-xs text-center shadow-lg">🟡 SAÍDA ALMOÇO</button>
+          <button onclick="baterPonto('RETORNO_ALMOCO')" class="bg-blue-600 hover:bg-blue-500 p-4 rounded-xl font-bold text-xs text-center shadow-lg">🔵 RETORNO ALMOÇO</button>
+          <button onclick="baterPonto('SAIDA')" class="bg-rose-600 hover:bg-rose-500 p-4 rounded-xl font-bold text-xs text-center shadow-lg">🔴 SAÍDA</button>
         </div>
         <div id="msg-ponto-func" class="hidden mb-6 p-4 rounded-xl border text-xs"></div>
         <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Marcações de Hoje</h4>
@@ -121,16 +119,6 @@
         <div id="msg-atest-func" class="hidden mt-4 p-3 rounded-xl border text-xs"></div>
         <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mt-6 mb-3">Status dos Atestados Enviados</h4>
         <div id="lista-atestados-func" class="space-y-2 text-xs"></div>
-      </div>
-
-      <div id="sec-func-docs" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6">
-        <h3 class="text-sm font-bold text-slate-300 mb-4">Meus Documentos Pessoais & Contratos</h3>
-        <div id="lista-docs-func" class="space-y-3 text-xs"></div>
-      </div>
-
-      <div id="sec-func-holerites" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6">
-        <h3 class="text-sm font-bold text-slate-300 mb-4">Meus Holerites</h3>
-        <div id="lista-holerites-func" class="space-y-3 text-xs"></div>
       </div>
     </div>
 
@@ -408,40 +396,58 @@
     function deslogar() { location.reload(); }
 
     function mudarAbaFunc(aba) {
-      ['ponto', 'atestado', 'docs', 'holerites'].forEach(a => {
+      ['ponto', 'atestado'].forEach(a => {
         const el = document.getElementById(`sec-func-${a}`);
         if (el) el.classList.toggle('hidden', a !== aba);
       });
     }
 
     async function baterPonto(tipo) {
+      const msg = document.getElementById('msg-ponto-func');
+      msg.className = 'mb-6 p-4 rounded-xl border text-xs bg-slate-950 text-slate-300';
+      msg.innerText = 'Registrando marcação de ponto...';
+      msg.classList.remove('hidden');
+
       if (!usuarioLogado || !usuarioLogado.user || !usuarioLogado.user.id) {
-        alert('Erro ao identificar usuário logado. Por favor, refaça o login.');
+        msg.className = 'mb-6 p-4 rounded-xl border text-xs bg-rose-950 border-rose-800 text-rose-200';
+        msg.innerText = '⚠️ Usuário não identificado. Faça login novamente.';
         return;
       }
-      const res = await fetch('/api/ponto', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ colaborador_id: usuarioLogado.user.id, tipo })
-      });
-      const data = await res.json();
-      const msg = document.getElementById('msg-ponto-func');
-      msg.className = res.ok ? 'mb-6 p-4 rounded-xl border text-xs bg-emerald-950 border-emerald-800 text-emerald-200' : 'mb-6 p-4 rounded-xl border text-xs bg-rose-950 border-rose-800 text-rose-200';
-      msg.innerHTML = res.ok ? `✅ Marcação registrada (${data.marcacao ? data.marcacao.tipo : tipo})` : `⚠️ ${data.error}`;
-      msg.classList.remove('hidden');
-      carregarPontoFuncionario();
+
+      try {
+        const res = await fetch('/api/ponto', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ colaborador_id: usuarioLogado.user.id, tipo })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          msg.className = 'mb-6 p-4 rounded-xl border text-xs bg-emerald-950 border-emerald-800 text-emerald-200';
+          msg.innerHTML = `✅ Marcação de <b>${data.marcacao ? data.marcacao.tipo : tipo}</b> registrada às <b>${new Date(data.marcacao?.data_hora || Date.now()).toLocaleTimeString('pt-BR')}</b>`;
+        } else {
+          msg.className = 'mb-6 p-4 rounded-xl border text-xs bg-rose-950 border-rose-800 text-rose-200';
+          msg.innerHTML = `⚠️ Erro: ${data.error || 'Falha ao registrar marcação.'}`;
+        }
+        carregarPontoFuncionario();
+      } catch (e) {
+        msg.className = 'mb-6 p-4 rounded-xl border text-xs bg-rose-950 border-rose-800 text-rose-200';
+        msg.innerHTML = `⚠️ Erro de conexão com o servidor: ${e.message}`;
+      }
     }
 
     async function carregarPontoFuncionario() {
       if (!usuarioLogado || !usuarioLogado.user || !usuarioLogado.user.id) return;
-      const res = await fetch(`/api/ponto?colaborador_id=${usuarioLogado.user.id}`);
-      const data = await res.json();
-      document.getElementById('lista-ponto-hoje').innerHTML = (data.marcacoes || []).map(m => `
-        <div class="flex justify-between p-3 bg-slate-950 rounded-xl border border-slate-800">
-          <span class="font-bold text-slate-200">${m.tipo}</span>
-          <span class="font-mono text-emerald-400 font-semibold">${new Date(m.data_hora).toLocaleTimeString('pt-BR')}</span>
-        </div>
-      `).join('') || '<div class="text-slate-500 italic">Nenhuma marcação realizada hoje.</div>';
+      try {
+        const res = await fetch(`/api/ponto?colaborador_id=${usuarioLogado.user.id}`);
+        const data = await res.json();
+        const lista = data.marcacoes || [];
+        document.getElementById('lista-ponto-hoje').innerHTML = lista.map(m => `
+          <div class="flex justify-between items-center p-3 bg-slate-950 rounded-xl border border-slate-800">
+            <span class="font-bold text-slate-200">${m.tipo}</span>
+            <span class="font-mono text-emerald-400 font-semibold">${new Date(m.data_hora).toLocaleTimeString('pt-BR')}</span>
+          </div>
+        `).join('') || '<div class="text-slate-500 italic p-2">Nenhuma marcação registrada hoje.</div>';
+      } catch (e) {}
     }
 
     async function enviarAtestado(e) {
@@ -511,6 +517,49 @@
           <button onclick='editarColaborador(${JSON.stringify(c)})' class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-xs font-bold rounded">Editar</button>
         </div>
       `).join('');
+    }
+
+    async function cadastrarColaboradorCompleto(e) {
+      e.preventDefault();
+      const id = document.getElementById('cad-id').value;
+      const nome = document.getElementById('cad-nome').value;
+      const cpf = document.getElementById('cad-cpf').value;
+      const cargo = document.getElementById('cad-cargo').value;
+      const data_admissao = document.getElementById('cad-admissao').value;
+      const senha = document.getElementById('cad-senha').value;
+      const tem_banco_horas = document.getElementById('cad-banco-horas').value === 'true';
+
+      try {
+        const res = await fetch('/api/app', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'cadastrar_colaborador',
+            id: id || undefined,
+            nome, cpf, cargo, data_admissao, senha, tem_banco_horas
+          })
+        });
+        const data = await res.json();
+        alert(data.message || data.error);
+        document.getElementById('cad-id').value = '';
+        document.getElementById('cad-nome').value = '';
+        document.getElementById('cad-cpf').value = '';
+        document.getElementById('cad-cargo').value = '';
+        carregarColaboradoresSelect();
+      } catch (err) {
+        alert('Erro ao salvar colaborador: ' + err.message);
+      }
+    }
+
+    function editarColaborador(c) {
+      document.getElementById('cad-id').value = c.id || '';
+      document.getElementById('cad-nome').value = c.nome || '';
+      document.getElementById('cad-cpf').value = c.cpf || '';
+      document.getElementById('cad-cargo').value = c.cargo || '';
+      document.getElementById('cad-admissao').value = c.data_admissao ? c.data_admissao.substring(0,10) : '';
+      document.getElementById('cad-senha').value = c.senha || '123456';
+      document.getElementById('cad-banco-horas').value = c.tem_banco_horas !== false ? 'true' : 'false';
+      mudarAbaAdmin('colabs');
     }
 
     async function cadastrarFeriado(e) {
@@ -588,6 +637,108 @@
         body: JSON.stringify({ action: 'avaliar_atestado', atestado_id: id, status })
       });
       carregarAtestadosAdm();
+    }
+
+    async function carregarFichaRegistroOficial() {
+      const colabId = document.getElementById('ficha-colab-select').value;
+      if (!colabId) { alert('Selecione um colaborador!'); return; }
+      const res = await fetch(`/api/app?action=gerar_ficha_registro&colaborador_id=${colabId}`);
+      const data = await res.json();
+      const c = extrairObjeto(data.colaborador);
+
+      document.getElementById('relatorio-ficha-registro').innerHTML = `
+        <div class="p-8 bg-white text-black rounded-2xl shadow-2xl espelho-a4 border border-slate-300">
+          <div class="flex justify-between items-center border-b-2 border-black pb-4 mb-4">
+            <div>
+              <h2 class="font-bold text-lg uppercase">${c.razao_social || 'EMPRESA'}</h2>
+              <p class="text-xs">CNPJ: ${c.cnpj || '--'}</p>
+            </div>
+            <div class="text-right">
+              <span class="text-xs font-bold border-2 border-black px-3 py-1">FICHA DE REGISTRO DE EMPREGADO</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-4 text-xs mb-6">
+            <div class="p-3 bg-slate-50 border border-slate-300 rounded space-y-1">
+              <p><b>Nome:</b> ${c.nome || '--'}</p>
+              <p><b>CPF:</b> ${c.cpf || '--'}</p>
+              <p><b>RG:</b> ${c.rg || '--'}</p>
+              <p><b>PIS/CTPS:</b> ${c.pis_ctps || '--'}</p>
+            </div>
+            <div class="p-3 bg-slate-50 border border-slate-300 rounded space-y-1">
+              <p><b>Cargo:</b> ${c.cargo || '--'}</p>
+              <p><b>Data de Admissão:</b> ${c.data_admissao || '--'}</p>
+              <p><b>Salário:</b> R$ ${c.salario || '0.00'}</p>
+              <p><b>Status:</b> ${c.status || 'ATIVO'}</p>
+            </div>
+          </div>
+          <div class="mt-12 pt-4 border-t border-black grid grid-cols-2 gap-8 text-center text-xs">
+            <div><p>____________________________________</p><p class="font-bold mt-1">Assinatura Empregador</p></div>
+            <div><p>____________________________________</p><p class="font-bold mt-1">Assinatura Empregado</p></div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function carregarFichaEPIOficial() {
+      const colabId = document.getElementById('epi-colab-select').value;
+      if (!colabId) { alert('Selecione um colaborador!'); return; }
+      const res = await fetch(`/api/app?action=gerar_folha_ponto&colaborador_id=${colabId}`);
+      const data = await res.json();
+      const c = extrairObjeto(data.colaborador);
+      const epis = data.epis || [];
+
+      document.getElementById('relatorio-ficha-epi').innerHTML = `
+        <div class="p-8 bg-white text-black rounded-2xl shadow-2xl espelho-a4 border border-slate-300">
+          <div class="flex justify-between items-center border-b-2 border-black pb-4 mb-4">
+            <div>
+              <h2 class="font-bold text-lg uppercase">${c.razao_social || 'EMPRESA'}</h2>
+              <p class="text-xs">CNPJ: ${c.cnpj || '--'}</p>
+            </div>
+            <div class="text-right">
+              <span class="text-xs font-bold border-2 border-black px-3 py-1">TERMO DE ENTREGA DE EPI</span>
+            </div>
+          </div>
+          <p class="text-xs mb-4">Declaro ter recebido da empresa os Equipamentos de Proteção Individual (EPI) abaixo relacionados, comprometendo-me a utilizá-los no exercício de minhas funções.</p>
+          <div class="grid grid-cols-2 gap-4 text-xs mb-4">
+            <div><b>Colaborador:</b> ${c.nome}</div>
+            <div><b>CPF:</b> ${c.cpf}</div>
+          </div>
+          <table class="w-full text-left text-xs mb-6 border">
+            <thead>
+              <tr class="bg-slate-200">
+                <th class="p-2 border">Data Entrega</th>
+                <th class="p-2 border">Equipamento (EPI)</th>
+                <th class="p-2 border">Nº C.A.</th>
+                <th class="p-2 border">Qtd</th>
+                <th class="p-2 border">Assinatura</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${epis.length > 0 ? epis.map(e => `
+                <tr>
+                  <td class="p-2 border">${e.data_entrega || '--'}</td>
+                  <td class="p-2 border">${e.nome_epi}</td>
+                  <td class="p-2 border">${e.numero_ca}</td>
+                  <td class="p-2 border">${e.quantidade || 1}</td>
+                  <td class="p-2 border">____________________</td>
+                </tr>
+              `).join('') : `
+                <tr>
+                  <td class="p-2 border">--/--/----</td>
+                  <td class="p-2 border">Capacete de Segurança Abafador / Óculos</td>
+                  <td class="p-2 border">12345</td>
+                  <td class="p-2 border">1</td>
+                  <td class="p-2 border">____________________</td>
+                </tr>
+              `}
+            </tbody>
+          </table>
+          <div class="mt-12 pt-4 border-t border-black text-center text-xs">
+            <p>____________________________________</p>
+            <p class="font-bold mt-1">${c.nome} (Assinatura do Colaborador)</p>
+          </div>
+        </div>
+      `;
     }
 
     async function carregarFolhaPontoCompleta() {

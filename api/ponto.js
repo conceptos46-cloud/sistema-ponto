@@ -1,5 +1,11 @@
 const { neon } = require('@neondatabase/serverless');
 
+function unwrap(item) {
+  if (!item) return {};
+  if (Array.isArray(item)) return item[0] || {};
+  return item;
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -30,12 +36,13 @@ module.exports = async function handler(req, res) {
         return res.status(404).json({ error: 'Colaborador não encontrado.' });
       }
 
-      const colab = colaboradores[0];
+      const colab = unwrap(colaboradores);
 
       const marcacoesHoje = await sql`
         SELECT id, tipo, data_hora, ip_origem
         FROM marcacoes_ponto
-        WHERE colaborador_id = ${colab.id} AND data_hora::date = CURRENT_DATE
+        WHERE colaborador_id = ${colab.id} 
+          AND (data_hora AT TIME ZONE 'America/Sao_Paulo')::date = (CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo')::date
         ORDER BY data_hora ASC;
       `;
 
@@ -71,7 +78,7 @@ module.exports = async function handler(req, res) {
         RETURNING id, data_hora, tipo, ip_origem;
       `;
 
-      const marcacaoObj = Array.isArray(nova) ? nova[0] : nova;
+      const marcacaoObj = unwrap(nova);
       return res.status(201).json({ message: 'Marcação registrada com sucesso!', marcacao: marcacaoObj });
     }
 
